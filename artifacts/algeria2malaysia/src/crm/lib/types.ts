@@ -98,7 +98,8 @@ export const COMMISSION_STATUS_LABEL: Record<CommissionStatus, string> = {
 };
 
 export const SITE_URL = "https://algeria2malaysia.com";
-export const partnerLink = (code: string) => `${SITE_URL}/r/${code}`;
+/** The partner's WhatsApp link: opens WhatsApp with "APU CODE" and counts the click */
+export const partnerLink = (code: string) => `${SITE_URL}/wa/${code}`;
 export const partnerPortalLink = (token: string) => `${SITE_URL}/partner/${token}`;
 
 export function euro(n: number | null | undefined): string {

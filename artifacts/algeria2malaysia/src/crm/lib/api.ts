@@ -1,3 +1,4 @@
+import type { PortalData } from "../components/PartnerAnalytics";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Session } from "@supabase/supabase-js";
@@ -240,6 +241,35 @@ export function useRegeneratePortalToken() {
 }
 
 /* ── Commissions ──────────────────────────────────────── */
+
+export interface ClickStats { partner_id: string; clicks: number; people: number; last7: number }
+
+/** Link clicks per partner (WhatsApp link opens) */
+export function usePartnerClickStats() {
+  return useQuery({
+    queryKey: ["partner_click_stats"],
+    queryFn: async () => {
+      const { data, error } = await db().rpc("partner_click_stats");
+      fail(error);
+      return new Map(((data ?? []) as ClickStats[]).map((r) => [r.partner_id, r]));
+    },
+    refetchInterval: 60_000,
+  });
+}
+
+/** Same data the partner sees on their own page */
+export function usePartnerPortalData(token: string | undefined) {
+  return useQuery({
+    queryKey: ["partner_portal", token],
+    enabled: !!token,
+    queryFn: async () => {
+      const { data, error } = await db().rpc("partner_portal", { p_token: token });
+      fail(error);
+      return data as PortalData | null;
+    },
+    refetchInterval: 60_000,
+  });
+}
 
 export function useCommissions() {
   return useQuery({

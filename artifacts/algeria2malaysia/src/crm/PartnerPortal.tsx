@@ -1,27 +1,12 @@
 import { useEffect, useState } from "react";
-import { Copy, Loader2, Share2 } from "lucide-react";
+import { BadgeCheck, Copy, Loader2, Share2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
-import type { CommissionStatus, ProgramType, Stage } from "./lib/types";
+import type { CommissionStatus, Stage } from "./lib/types";
 import { COMMISSION_STATUS_LABEL, PROGRAM_TYPE_LABEL, euro, partnerLink } from "./lib/types";
 import { shortDate } from "./components/ui";
-
-interface PortalLead {
-  name: string;
-  program: string | null;
-  program_type: ProgramType;
-  stage: Stage;
-  created_at: string;
-  commission_status: CommissionStatus | null;
-  commission_eur: number | null;
-}
-
-interface PortalData {
-  name: string;
-  code: string;
-  leads: PortalLead[];
-  rules: { label: string; amount_eur: number }[];
-}
+import { WhatsAppIcon } from "./components/LeadCard";
+import PartnerAnalytics, { type PortalData, type PortalLead } from "./components/PartnerAnalytics";
 
 // What a partner sees: a simpler path than the team's pipeline
 const STEPS: { label: string; stages: Stage[] }[] = [
@@ -49,12 +34,19 @@ export default function PartnerPortal({ token }: { token: string }) {
     robots.setAttribute("content", "noindex, nofollow");
 
     if (!supabase) { setState("error"); return; }
-    supabase.rpc("partner_portal", { p_token: token }).then(({ data, error }) => {
-      if (error) { setState("error"); return; }
+    const db = supabase;
+    let first = true;
+    const load = () => db.rpc("partner_portal", { p_token: token }).then(({ data, error }) => {
+      if (error) { if (first) setState("error"); return; }
+      first = false;
       if (!data) { setState("missing"); return; }
       setData(data as PortalData);
       setState("ok");
     });
+    load();
+    // Keep the numbers live while the page is open
+    const t = window.setInterval(() => { if (!document.hidden) load(); }, 60_000);
+    return () => window.clearInterval(t);
   }, [token]);
 
   if (state === "loading") {
@@ -85,16 +77,27 @@ export default function PartnerPortal({ token }: { token: string }) {
   return (
     <div dir="rtl" className="min-h-screen bg-neutral-50 text-neutral-900">
       <header className="bg-gradient-to-br from-brand-900 via-brand-800 to-brand-700 px-4 pb-16 pt-8 text-white">
-        <div className="mx-auto max-w-3xl">
-          <div className="text-xs font-semibold text-brand-200">Algeria2Malaysia — برنامج الشركاء</div>
-          <h1 className="mt-1 text-2xl font-extrabold">مرحبا {data.name} 👋</h1>
-          <p className="mt-1 text-sm text-brand-100">هنا تتبع العملاء اللي جبتهم والعمولات تاعك.</p>
+        <div className="mx-auto max-w-4xl">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold text-gold-200 ring-1 ring-white/15">
+            <BadgeCheck className="size-3.5" /> شريك رسمي — Algeria2Malaysia
+          </div>
+          <h1 className="mt-2 text-2xl font-extrabold">مرحبا {data.name} 👋</h1>
+          <p className="mt-1 text-sm text-brand-100">
+            هنا تتبع كل شخص فتح الرابط تاعك، حتى يوصل لماليزيا وتوصلك العمولة.
+            {data.since && <span className="text-brand-200"> · شريك منذ {shortDate(data.since)}</span>}
+          </p>
         </div>
       </header>
 
-      <main className="mx-auto -mt-10 max-w-3xl space-y-4 px-4 pb-10">
+      <main className="mx-auto -mt-10 max-w-4xl space-y-4 px-4 pb-10">
         <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-200">
-          <div className="text-xs font-bold text-neutral-500">الرابط الخاص بيك — حطه في البايو ولا الستوري</div>
+          <div className="flex items-center gap-2">
+            <span className="flex size-8 items-center justify-center rounded-full bg-[#25D366] text-white"><WhatsAppIcon className="size-4" /></span>
+            <div>
+              <div className="text-sm font-bold">رابط الواتساب الخاص بيك</div>
+              <div className="text-xs text-neutral-500">حطه في البايو، الستوري ولا تحت الفيديو — يفتح الواتساب مباشرة.</div>
+            </div>
+          </div>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <code dir="ltr" className="w-full min-w-0 truncate rounded-lg bg-neutral-50 px-3 py-2.5 text-center text-sm font-semibold sm:w-auto sm:flex-1">{link}</code>
             <button onClick={copy} className="inline-flex items-center gap-1.5 rounded-lg bg-brand-700 px-3 py-2.5 text-sm font-bold text-white hover:bg-brand-800">
@@ -109,16 +112,18 @@ export default function PartnerPortal({ token }: { token: string }) {
             </a>
           </div>
           <p className="mt-2 text-xs text-neutral-500">
-            الكود تاعك: <b dir="ltr" className="font-mono">{data.code}</b> — إذا العميل كتب الكود في الواتساب ولا جا من الرابط، يتحسب عليك.
+            كل ضغطة تتحسب ليك هنا. الرسالة تتكتب وحدها بالكود تاعك <b dir="ltr" className="font-mono">APU {data.code}</b>، وحتى إذا العميل كتب الكود بيدو يتحسب عليك.
           </p>
         </section>
 
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Tile label="عملاء جبتهم" value={String(data.leads.length)} />
-          <Tile label="سجّلوا" value={String(enrolled)} />
+          <Tile label="فتحوا الرابط" value={String(data.clicks?.total ?? 0)} hint={data.clicks?.last7 ? `+${data.clicks.last7} هذا الأسبوع` : undefined} />
+          <Tile label="تواصلوا معانا" value={String(data.leads.length)} hint={enrolled ? `${enrolled} سجّلوا` : undefined} />
           <Tile label="مستحقة ليك" value={euro(sum("earned"))} hint={sum("pending") ? `+ ${euro(sum("pending"))} قيد الانتظار` : undefined} strong />
           <Tile label="وصلتك" value={euro(sum("paid"))} />
         </section>
+
+        <PartnerAnalytics data={data} />
 
         <section className="rounded-2xl bg-white shadow-sm ring-1 ring-neutral-200">
           <h2 className="border-b border-neutral-100 px-4 py-3 text-sm font-bold">العملاء تاعك</h2>

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { ArrowRight, Copy, ExternalLink, KeyRound, Pencil } from "lucide-react";
 import { toast } from "sonner";
-import { useCommissions, useLeads, usePartners, useRegeneratePortalToken } from "../lib/api";
+import { useCommissions, useLeads, usePartnerPortalData, usePartners, useRegeneratePortalToken } from "../lib/api";
 import { copyText, partnerStats } from "../lib/partnerStats";
 import { waLink } from "../lib/phone";
 import {
@@ -11,6 +11,7 @@ import {
 import { Btn, Card, Chip, ErrorBox, GradeBadge, LinkBtn, Modal, Spinner, StageBadge, displayName, shortDate } from "../components/ui";
 import { WhatsAppIcon } from "../components/LeadCard";
 import PartnerDialog from "../components/PartnerDialog";
+import PartnerAnalytics from "../components/PartnerAnalytics";
 
 export default function PartnerPage({ id }: { id: string }) {
   const partners = usePartners();
@@ -19,6 +20,7 @@ export default function PartnerPage({ id }: { id: string }) {
   const regen = useRegeneratePortalToken();
   const [edit, setEdit] = useState(false);
   const [confirmRegen, setConfirmRegen] = useState(false);
+  const portalData = usePartnerPortalData(partners.data?.find((x) => x.id === id)?.portal_token);
 
   if (partners.isLoading || leads.isLoading || commissions.isLoading) return <Spinner />;
   const error = partners.error || leads.error || commissions.error;
@@ -35,8 +37,11 @@ export default function PartnerPage({ id }: { id: string }) {
   const wa = waLink(p.phone);
   const portal = partnerPortalLink(p.portal_token);
   const welcome =
-    `مرحبا ${p.name} 👋\nهذا الرابط الخاص بيك للعملاء:\n${partnerLink(p.code)}\n\n` +
-    `وهذي الصفحة تاعك باش تتبع العملاء والعمولات:\n${portal}\n\n(ما تعطيش رابط الصفحة لحتى واحد)`;
+    `مرحبا ${p.name} 👋 مرحبا بيك في برنامج شركاء Algeria2Malaysia.\n\n` +
+    `📲 رابط الواتساب الخاص بيك (حطه في البايو والستوري):\n${partnerLink(p.code)}\n` +
+    `كل واحد يضغط عليه يتفتحلو الواتساب مباشرة، ويتحسب عليك.\n\n` +
+    `📊 لوحة المتابعة تاعك (شحال من واحد فتح الرابط، العملاء، والعمولات):\n${portal}\n\n` +
+    `🔒 لوحة المتابعة خاصة بيك، ما تعطيهاش لحتى واحد.`;
 
   async function copy(text: string, msg: string) {
     if (await copyText(text)) toast.success(msg);
@@ -74,17 +79,17 @@ export default function PartnerPage({ id }: { id: string }) {
 
       <div className="grid gap-3 md:grid-cols-2">
         <Card className="p-4">
-          <div className="text-xs font-bold text-neutral-500">رابط العملاء (يحطه في البايو / الستوري)</div>
+          <div className="text-xs font-bold text-neutral-500">رابط الواتساب (يحطه في البايو / الستوري)</div>
           <div className="mt-2 flex items-center gap-2">
             <code dir="ltr" className="min-w-0 flex-1 truncate rounded-lg bg-neutral-50 px-3 py-2 text-sm">{partnerLink(p.code)}</code>
             <Btn onClick={() => copy(partnerLink(p.code), "تم نسخ الرابط")} aria-label="نسخ"><Copy className="size-4" /></Btn>
           </div>
           <p className="mt-2 text-xs text-neutral-500">
-            يفتح واتساب برسالة <span dir="ltr" className="font-mono">APU {p.code}</span>. للموقع بدل الواتساب: زيد <span dir="ltr" className="font-mono">?to=site</span>
+            يفتح واتساب مباشرة برسالة <span dir="ltr" className="font-mono">APU {p.code}</span> ويحسب كل ضغطة. للموقع بدل الواتساب: زيد <span dir="ltr" className="font-mono">?to=site</span>
           </p>
         </Card>
         <Card className="p-4">
-          <div className="text-xs font-bold text-neutral-500">صفحة الشريك (خاصة بيه — يتبع منها العملاء والعمولات)</div>
+          <div className="text-xs font-bold text-neutral-500">لوحة متابعة الشريك (خاصة بيه — يشوف فيها كلش)</div>
           <div className="mt-2 flex items-center gap-2">
             <code dir="ltr" className="min-w-0 flex-1 truncate rounded-lg bg-neutral-50 px-3 py-2 text-sm">{portal}</code>
             <Btn onClick={() => copy(portal, "تم نسخ رابط الصفحة")} aria-label="نسخ"><Copy className="size-4" /></Btn>
@@ -103,6 +108,8 @@ export default function PartnerPage({ id }: { id: string }) {
         <Mini label="مستحقة (عليك)" value={euro(s.earnedEur)} strong />
         <Mini label="مدفوعة" value={euro(s.paidEur)} />
       </div>
+
+      {portalData.data && <PartnerAnalytics data={portalData.data} />}
 
       <Card className="overflow-hidden">
         <h2 className="border-b border-neutral-100 px-4 py-3 text-sm font-bold">العملاء اللي جابهم</h2>
@@ -146,7 +153,7 @@ export default function PartnerPage({ id }: { id: string }) {
       <PartnerDialog open={edit} onClose={() => setEdit(false)} partner={p} />
 
       <Modal open={confirmRegen} onClose={() => setConfirmRegen(false)} title="تبديل رابط صفحة الشريك؟">
-        <p className="text-sm text-neutral-700">الرابط القديم يوقف يخدم مباشرة، ولازم تبعث للشريك الرابط الجديد. رابط العملاء (/r/{p.code}) ما يتبدلش.</p>
+        <p className="text-sm text-neutral-700">الرابط القديم يوقف يخدم مباشرة، ولازم تبعث للشريك الرابط الجديد. رابط الواتساب (/wa/{p.code}) ما يتبدلش.</p>
         <div className="mt-5 flex justify-end gap-2">
           <Btn variant="ghost" onClick={() => setConfirmRegen(false)}>إلغاء</Btn>
           <Btn variant="danger" loading={regen.isPending} onClick={() => regen.mutate(p.id, {

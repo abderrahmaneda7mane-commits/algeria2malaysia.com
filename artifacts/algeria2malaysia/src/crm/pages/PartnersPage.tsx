@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { Copy, Plus, Users } from "lucide-react";
 import { toast } from "sonner";
-import { useCommissions, useLeads, usePartners } from "../lib/api";
+import { useCommissions, useLeads, usePartnerClickStats, usePartners } from "../lib/api";
 import { copyText, partnerStats } from "../lib/partnerStats";
 import { PARTNER_KIND_LABEL, euro, partnerLink } from "../lib/types";
 import { Btn, Card, Chip, ErrorBox, Spinner } from "../components/ui";
@@ -12,6 +12,7 @@ export default function PartnersPage() {
   const partners = usePartners();
   const leads = useLeads();
   const commissions = useCommissions();
+  const clicks = usePartnerClickStats();
   const [open, setOpen] = useState(false);
 
   const rows = useMemo(() => (partners.data ?? []).map((p) => ({
@@ -42,11 +43,12 @@ export default function PartnersPage() {
       ) : (
         <Card className="overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[820px] text-sm">
+            <table className="w-full min-w-[900px] text-sm">
               <thead className="bg-neutral-50 text-xs text-neutral-500">
                 <tr>
                   <th className="px-3 py-2 text-start font-semibold">الشريك</th>
                   <th className="px-3 py-2 text-start font-semibold">الرابط</th>
+                  <th className="px-2 py-2 text-center font-semibold">فتحوا الرابط</th>
                   <th className="px-2 py-2 text-center font-semibold">عملاء</th>
                   <th className="px-2 py-2 text-center font-semibold">A</th>
                   <th className="px-2 py-2 text-center font-semibold">سجّلوا</th>
@@ -72,8 +74,12 @@ export default function PartnersPage() {
                         dir="ltr"
                         title="نسخ الرابط"
                       >
-                        /r/{p.code} <Copy className="size-3" />
+                        /wa/{p.code} <Copy className="size-3" />
                       </button>
+                    </td>
+                    <td className="px-2 py-2.5 text-center">
+                      {clicks.data?.get(p.id)?.clicks ?? 0}
+                      {!!clicks.data?.get(p.id)?.last7 && <div className="text-[10px] text-brand-700">+{clicks.data.get(p.id)!.last7} هذا الأسبوع</div>}
                     </td>
                     <td className="px-2 py-2.5 text-center">{s.leads}</td>
                     <td className="px-2 py-2.5 text-center font-bold text-brand-800">{s.a}</td>

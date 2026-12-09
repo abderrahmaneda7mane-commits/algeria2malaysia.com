@@ -2,8 +2,9 @@ import { WHATSAPP_NUMBER } from "@/data/institutes";
 
 /**
  * Partner referral tracking.
- *  - https://algeria2malaysia.com/r/KARIM          → remembers KARIM, opens WhatsApp with "APU KARIM"
- *  - https://algeria2malaysia.com/r/KARIM?to=site  → remembers KARIM, opens the website
+ *  - https://algeria2malaysia.com/wa/KARIM         → remembers KARIM, opens WhatsApp with "APU KARIM"
+ *    (the old /r/KARIM works the same; the click itself is counted by the script in index.html)
+ *  - https://algeria2malaysia.com/wa/KARIM?to=site → remembers KARIM, opens the website
  *  - any page with ?ref=KARIM                       → remembers KARIM
  * The code is kept 90 days and sent with the website forms (first partner wins in the CRM).
  */
@@ -55,11 +56,13 @@ export function handleReferral(): boolean {
   const ref = params.get("ref");
   if (ref) remember(ref);
 
-  const m = pathname.match(/^\/r\/([^/]+)\/?$/i);
+  const m = pathname.match(/^\/(?:wa|r)\/([^/]+)\/?$/i);
   if (!m) return false;
 
   const code = clean(decodeURIComponent(m[1]));
   remember(code);
+  // index.html already counted the click and is opening WhatsApp
+  if ((window as { __a2mRedirecting?: boolean }).__a2mRedirecting) return true;
   if (params.get("to") === "site") {
     window.location.replace("/");
   } else {

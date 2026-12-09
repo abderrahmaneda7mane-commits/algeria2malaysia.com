@@ -3,22 +3,69 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5" />
-    <!-- Partner links /r/CODE: remember the code and jump to WhatsApp before the app loads
-         (same logic as src/lib/referral.ts, kept tiny so the redirect is instant) -->
+    <!-- Partner WhatsApp links /wa/CODE (and old /r/CODE): count the click, remember the code,
+         then open WhatsApp before the app loads. src/lib/referral.ts only keeps the code for forms. -->
     <script>
       (function () {
-        var m = location.pathname.match(/^\/r\/([^/]+)\/?$/i);
+        var m = location.pathname.match(/^\/(?:wa|r)\/([^/]+)\/?$/i);
         if (!m) return;
+        window.__a2mRedirecting = true;
         var code = decodeURIComponent(m[1]).toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 24);
+        var toSite = /[?&]to=site(&|$)/.test(location.search);
+        var dest = toSite ? "/" : "https://wa.me/601112200603?text=" + encodeURIComponent("APU " + code);
+        var vid = "";
         try {
           var prev = JSON.parse(localStorage.getItem("a2m_ref") || "null");
           var fresh = prev && prev.code && Date.now() - prev.at < 7776000000;
           if (code.length >= 2 && (!fresh || prev.code === code)) {
             localStorage.setItem("a2m_ref", JSON.stringify({ code: code, at: Date.now() }));
           }
+          vid = localStorage.getItem("a2m_vid") || "";
+          if (!vid) {
+            vid = Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
+            localStorage.setItem("a2m_vid", vid);
+          }
         } catch (e) {}
-        var toSite = /[?&]to=site(&|$)/.test(location.search);
-        location.replace(toSite ? "/" : "https://wa.me/601112200603?text=" + encodeURIComponent("APU " + code));
+
+        var ua = navigator.userAgent || "", rf = document.referrer || "";
+        var src =
+          /Instagram/i.test(ua) || /instagram\./i.test(rf) ? "instagram" :
+          /musical_ly|TikTok|BytedanceWebview|trill_/i.test(ua) || /tiktok\./i.test(rf) ? "tiktok" :
+          /FBAN|FBAV|FB_IAB|FBIOS|Messenger/i.test(ua) || /facebook\.|fb\.com|fb\.me/i.test(rf) ? "facebook" :
+          /Snapchat/i.test(ua) || /snapchat\./i.test(rf) ? "snapchat" :
+          /WhatsApp/i.test(ua) || /whatsapp\./i.test(rf) ? "whatsapp" :
+          /Telegram/i.test(ua) || /t\.me|telegram\./i.test(rf) ? "telegram" :
+          /Twitter/i.test(ua) || /(^|\/\/)(t\.co|x\.com|twitter\.com)/i.test(rf) ? "x" :
+          /youtube\.|youtu\.be/i.test(rf) ? "youtube" :
+          rf ? "other" : "direct";
+        var device = /Mobi|Android|iPhone|iPad|iPod/i.test(ua) ? "mobile" : "desktop";
+
+        var gone = false;
+        function go() { if (!gone) { gone = true; location.replace(dest); } }
+        var url = "%VITE_SUPABASE_URL%", key = "%VITE_SUPABASE_ANON_KEY%";
+        if (code.length >= 2 && url.indexOf("http") === 0 && window.fetch) {
+          try {
+            fetch(url + "/rest/v1/rpc/track_referral_click", {
+              method: "POST", keepalive: true,
+              headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" },
+              body: JSON.stringify({ p_code: code, p_visitor: vid, p_source: src, p_device: device, p_target: toSite ? "site" : "whatsapp" })
+            }).then(go, go);
+          } catch (e) {}
+        }
+        setTimeout(go, 900);
+
+        // Shown for a split second (or if the app does not open by itself)
+        document.addEventListener("DOMContentLoaded", function () {
+          if (toSite) return;
+          var root = document.getElementById("root");
+          if (!root) return;
+          root.innerHTML =
+            '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#0b3d1f,#14632f);font-family:system-ui,sans-serif;color:#fff;padding:24px;text-align:center">' +
+            '<div><div style="width:64px;height:64px;margin:0 auto 16px;border-radius:50%;background:#25D366;display:flex;align-items:center;justify-content:center;font-size:30px">💬</div>' +
+            '<div style="font-size:20px;font-weight:800">جاري فتح واتساب…</div>' +
+            '<div style="margin-top:6px;opacity:.8;font-size:14px">Algeria2Malaysia — الدراسة في ماليزيا 🇲🇾</div>' +
+            '<a href="' + dest + '" style="display:inline-block;margin-top:20px;padding:12px 22px;border-radius:12px;background:#25D366;color:#fff;font-weight:800;text-decoration:none">افتح واتساب</a></div></div>';
+        });
       })();
     </script>
 

@@ -3,5 +3,6 @@ Allow: /
 Disallow: /crm
 Disallow: /partner/
 Disallow: /r/
+Disallow: /wa/
 
 Sitemap: https://algeria2malaysia.com/sitemap.xml
