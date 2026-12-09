@@ -3,6 +3,7 @@ import emailjs from "@emailjs/browser";
 import { navigate, setNavForceScrolled } from "@/hooks/useNavigate";
 import { useSEO } from "@/hooks/useSEO";
 import { useReveal } from "@/hooks/useReveal";
+import { sendLeadToCrm } from "@/lib/crmLead";
 import { ArrowRight, ArrowLeft, Clock, CheckCircle, Calendar, Send, User, BookOpen, Star } from "lucide-react";
 
 const EMAILJS_PUBLIC_KEY  = import.meta.env.VITE_EMAILJS_PUBLIC_KEY  as string;
@@ -228,6 +229,25 @@ export default function ConsultationPage() {
   async function submit() {
     setLoading(true);
     setError("");
+    sendLeadToCrm({
+      source: "website_consultation",
+      full_name: form.fullName,
+      phone: form.phone,
+      email: form.email,
+      program: form.specialty || form.studyField,
+      details: {
+        "مجال الدراسة": form.studyField,
+        "التخصص": form.specialty,
+        "المستوى الحالي": form.currentLevel,
+        "آخر شهادة": form.lastDegree,
+        "معدل الباك": form.bacGrade,
+        "الميزانية": form.budget,
+        "مستوى الإنجليزية": form.englishLevel,
+        "IELTS": form.ielts,
+        "الأولوية": form.priority,
+        "لماذا ماليزيا": form.whyMalaysia,
+      },
+    });
     try {
       await emailjs.send(
         EMAILJS_SERVICE_ID,

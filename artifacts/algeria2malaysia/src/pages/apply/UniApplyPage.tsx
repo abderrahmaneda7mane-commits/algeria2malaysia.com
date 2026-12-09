@@ -3,6 +3,7 @@ import { ArrowLeft, CheckCircle, User, Phone, Mail, GraduationCap, FileText, Glo
 import { useNavigate, getNavState } from "@/hooks/useNavigate";
 import { useSEO } from "@/hooks/useSEO";
 import { useReveal } from "@/hooks/useReveal";
+import { sendLeadToCrm } from "@/lib/crmLead";
 
 const WA_NUMBER = "601112200603";
 const GOOGLE_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSd0wQH2-RL3zDf2BB1UsskwBfIIXsJ8KLxw1lMVD6TEQnWpgA/viewform";
@@ -198,6 +199,26 @@ export default function UniApplyPage() {
     ]
       .filter((l) => l !== null)
       .join("\n");
+
+    // Passport number stays in the Google Form only — the CRM does not need it.
+    sendLeadToCrm({
+      source: "website_apply",
+      full_name: form.fullName,
+      phone: form.phone,
+      email: form.email,
+      program: form.programme,
+      university: form.university,
+      details: {
+        "المستوى": form.levelOfStudy,
+        "التخصص": form.programme,
+        "الجامعة": form.university,
+        "كيف عرفنا": form.howHeard,
+        "اسم الولي": form.parentName,
+        "هاتف الولي": form.parentPhone,
+        "إيميل الولي": form.parentEmail,
+        "الوثائق": DOC_FIELDS.map((d) => `${d.label}: ${(docs[d.key] || []).length ? "✅" : "❌"}`).join(" · "),
+      },
+    });
 
     sessionStorage.setItem("formOpened", "1");
     window.open(GOOGLE_FORM_URL, "_blank");

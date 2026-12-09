@@ -3,6 +3,24 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5" />
+    <!-- Partner links /r/CODE: remember the code and jump to WhatsApp before the app loads
+         (same logic as src/lib/referral.ts, kept tiny so the redirect is instant) -->
+    <script>
+      (function () {
+        var m = location.pathname.match(/^\/r\/([^/]+)\/?$/i);
+        if (!m) return;
+        var code = decodeURIComponent(m[1]).toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 24);
+        try {
+          var prev = JSON.parse(localStorage.getItem("a2m_ref") || "null");
+          var fresh = prev && prev.code && Date.now() - prev.at < 7776000000;
+          if (code.length >= 2 && (!fresh || prev.code === code)) {
+            localStorage.setItem("a2m_ref", JSON.stringify({ code: code, at: Date.now() }));
+          }
+        } catch (e) {}
+        var toSite = /[?&]to=site(&|$)/.test(location.search);
+        location.replace(toSite ? "/" : "https://wa.me/601112200603?text=" + encodeURIComponent("APU " + code));
+      })();
+    </script>
 
     <!-- ═══ Primary SEO ═══ -->
     <title>الدراسة في ماليزيا</title>

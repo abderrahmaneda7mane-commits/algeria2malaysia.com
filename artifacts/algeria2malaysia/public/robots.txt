@@ -1,4 +1,7 @@
 User-agent: *
 Allow: /
+Disallow: /crm
+Disallow: /partner/
+Disallow: /r/
 
 Sitemap: https://algeria2malaysia.com/sitemap.xml
