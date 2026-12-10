@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Link, Route, Router, Switch, useLocation } from "wouter";
-import { LayoutDashboard, Columns3, Users, Plus, LogOut, Handshake, Wallet } from "lucide-react";
+import { LayoutDashboard, Columns3, Users, Plus, LogOut, Handshake, Wallet, MessageCircle } from "lucide-react";
 import { Toaster, toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
@@ -17,6 +17,7 @@ import LeadPage from "./pages/LeadPage";
 import PartnersPage from "./pages/PartnersPage";
 import PartnerPage from "./pages/PartnerPage";
 import CommissionsPage from "./pages/CommissionsPage";
+import WhatsAppConnectPage from "./pages/WhatsAppConnectPage";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: true, retry: 1 } },
@@ -129,6 +130,7 @@ function Shell({ email }: { email: string }) {
           <Route path="/partners" component={PartnersPage} />
           <Route path="/partners/:id">{(params) => <PartnerPage id={params.id} />}</Route>
           <Route path="/commissions" component={CommissionsPage} />
+          <Route path="/whatsapp" component={WhatsAppConnectPage} />
           <Route><p className="py-16 text-center text-neutral-500">الصفحة غير موجودة.</p></Route>
         </Switch>
       </main>
@@ -146,6 +148,7 @@ function NavItems() {
       <NavItem href="/leads" icon={<Users className="size-4" />} label="العملاء" />
       <NavItem href="/partners" icon={<Handshake className="size-4" />} label="الشركاء" />
       <NavItem href="/commissions" icon={<Wallet className="size-4" />} label="العمولات" />
+      <NavItem href="/whatsapp" icon={<MessageCircle className="size-4" />} label="الواتساب" />
     </>
   );
 }
