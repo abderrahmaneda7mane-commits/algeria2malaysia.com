@@ -147,7 +147,7 @@ async function onIncoming(db: SupabaseClient, m: WaMessage, profileName: string 
 
 async function onOutgoing(db: SupabaseClient, m: WaMessage) {
   const text = messageText(m);
-  if (!/LEAD\s*:/i.test(text)) return; // only the bot's summary matters; normal replies stay in WhatsApp
+  if (!isSummary(text)) return; // only the bot's summary matters; normal replies stay in WhatsApp
   const phone = digits(m.to);
   if (!phone) return;
 
@@ -202,7 +202,7 @@ async function onHistory(db: SupabaseClient, chunks: HistoryChunk[]) {
         .filter((m) => digits(m.from) === phone)
         .sort((a, b) => Number(a.timestamp ?? 0) - Number(b.timestamp ?? 0));
       const first = fromClient[0] ? messageText(fromClient[0]) : "";
-      const summary = messages.map(messageText).reverse().find((t) => /LEAD\s*:/i.test(t));
+      const summary = messages.map(messageText).reverse().find(isSummary);
       const partner = pickPartner(partners, first) ?? (summary ? pickPartner(partners, parseLeadSummary(summary).partner_ref ?? "") : null);
       const { partner_ref: _ref, ...fields } = summary ? parseLeadSummary(summary) : ({} as Parsed);
       return {
@@ -351,9 +351,14 @@ type Parsed = {
   partner_ref?: string;
 };
 
+/** The bot's summary: old "[LEAD: …]" line or the customer-facing "📋 ملخص طلبك: …" recap */
+function isSummary(text: string): boolean {
+  return /LEAD\s*:/i.test(text) || /ملخص\s+طلب/.test(text);
+}
+
 function parseLeadSummary(text: string): Parsed {
   const out: Parsed = {};
-  const m = text.match(/LEAD\s*:?\s*([^\]]*)/i);
+  const m = text.match(/LEAD\s*:?\s*([^\]]*)/i) ?? text.match(/ملخص\s+طلب\S*\s*:?\s*([^\n]*)/);
   if (!m) return out;
   const parts = m[1].split("|").map((p) => p.trim()).filter(Boolean);
   for (const part of parts) {
@@ -367,14 +372,14 @@ function parseLeadSummary(text: string): Parsed {
     const value = part.slice(idx + 1).trim();
     if (!value || value === "-" || value === "—") continue;
 
-    if (key.includes("مرجع") || key.includes("شريك") || /^ref/i.test(key)) {
-      if (!/^(إعلان|اعلان|ad|ads|لا|لا يوجد)$/i.test(value)) out.partner_ref = value;
+    if (key.includes("مرجع") || key.includes("شريك") || key.includes("سمعت") || /^ref/i.test(key)) {
+      if (!/^(إعلان|اعلان|الإعلان|الاعلان|ad|ads|لا|لا يوجد|—)$/i.test(value)) out.partner_ref = value;
     } else if (/^(LEAD|التصنيف|صنف)/i.test(key)) {
       const g = gradeOf(value);
       if (g) out.grade = g;
-    } else if (key.includes("من")) {
-      if (/ولي|(^|\s)(الأب|الاب|الأم|الام|أب|أم)(\s|$)|parent|père|mère/i.test(value)) out.who = "parent";
-      else if (/طالب|هو|أنا|انا|student|étudiant/i.test(value)) out.who = "student";
+    } else if (key.includes("من") || key.includes("الطالب") || key.includes("الدراسة")) {
+      if (/ولي|ولد|بنت|ابن|إبن|(^|\s)(الأب|الاب|الأم|الام|أب|أم)(\s|$)|parent|père|mère|fils|fille/i.test(value)) out.who = "parent";
+      else if (/طالب|هو|أنا|انا|أنت|انت|نفس|student|étudiant|moi|vous/i.test(value)) out.who = "student";
     } else if (key.includes("تخصص")) {
       const v = videoOf(value);
       out.program = v === "cyber" ? "Cybersecurity" : v === "ai" ? "Artificial Intelligence" : v === "fintech" ? "FinTech" : value;
@@ -401,6 +406,12 @@ function parseLeadSummary(text: string): Parsed {
   if (!out.grade) {
     const g = gradeOf(parts[0] ?? "");
     if (g) out.grade = g;
+  }
+  // Customer-facing recap: the grade is hidden in the closing sentence
+  if (!out.grade) {
+    if (/مستشار\S*\s+(\S+\s+)?يتواصل/.test(text)) out.grade = "A";
+    else if (/تذكير\s+قبل/.test(text)) out.grade = "B";
+    else if (/بالتوفيق\s+في\s+مشوار/.test(text)) out.grade = "C";
   }
   return out;
 }

@@ -7,7 +7,8 @@ import type { AdVideo, Budget, Grade, LeadInput, Level, Who, YesNo } from "./typ
  */
 export function parseLeadSummary(text: string): LeadInput {
   const out: LeadInput = {};
-  const m = text.match(/LEAD\s*:?\s*([^\]]*)/i);
+  // Old internal line "[LEAD: …]", or the customer-facing recap "📋 ملخص طلبك: … | …"
+  const m = text.match(/LEAD\s*:?\s*([^\]]*)/i) ?? text.match(/ملخص\s+طلب\S*\s*:?\s*([^\n]*)/);
   if (!m) return out;
 
   const parts = m[1].split("|").map((p) => p.trim()).filter(Boolean);
@@ -22,12 +23,12 @@ export function parseLeadSummary(text: string): LeadInput {
     const value = part.slice(idx + 1).trim();
     if (!value || value === "-" || value === "—") continue;
 
-    if (key.includes("مرجع") || key.includes("شريك") || /^ref/i.test(key)) {
-      if (!/^(إعلان|اعلان|ad|ads|لا|لا يوجد)$/i.test(value)) out.partner_ref = value;
+    if (key.includes("مرجع") || key.includes("شريك") || key.includes("سمعت") || /^ref/i.test(key)) {
+      if (!/^(إعلان|اعلان|الإعلان|الاعلان|ad|ads|لا|لا يوجد|—)$/i.test(value)) out.partner_ref = value;
     } else if (/^(LEAD|التصنيف|صنف)/i.test(key)) {
       const g = gradeOf(value);
       if (g) out.grade = g;
-    } else if (key.includes("من")) {
+    } else if (key.includes("من") || key.includes("الطالب") || key.includes("الدراسة")) {
       const w = whoOf(value);
       if (w) out.who = w;
     } else if (key.includes("تخصص")) {
@@ -56,7 +57,24 @@ export function parseLeadSummary(text: string): LeadInput {
     const g = gradeOf(parts[0] ?? "");
     if (g) out.grade = g;
   }
+  // Customer-facing recap: the grade is hidden in the closing sentence
+  if (!out.grade) {
+    const g = gradeFromClosing(text);
+    if (g) out.grade = g;
+  }
   return out;
+}
+
+/**
+ * The bot ends the customer recap with a fixed sentence per grade, so the customer sees a polite
+ * message and the CRM still knows the grade:
+ *   A: "مستشارنا يتواصل معك في أقرب وقت"   B: "نبعثلك تذكير قبل آجال التسجيل"   C: "بالتوفيق في مشوارك"
+ */
+export function gradeFromClosing(text: string): Grade | undefined {
+  if (/مستشار\S*\s+(\S+\s+)?يتواصل/.test(text)) return "A";
+  if (/تذكير\s+قبل/.test(text)) return "B";
+  if (/بالتوفيق\s+في\s+مشوار/.test(text)) return "C";
+  return undefined;
 }
 
 const NOT_CODES = new Set(["APU", "AI", "CYBER", "FINTECH", "LEAD", "A", "B", "C"]);
@@ -85,8 +103,8 @@ function gradeOf(v: string): Grade | undefined {
 
 function whoOf(v: string): Who | undefined {
   // Arabic letters are not "word" characters for \b, so match whole tokens explicitly
-  if (/ولي|(^|\s)(الأب|الاب|الأم|الام|أب|أم)(\s|$)|parent|père|mère/i.test(v)) return "parent";
-  if (/طالب|هو|أنا|انا|student|étudiant/i.test(v)) return "student";
+  if (/ولي|ولد|بنت|ابن|إبن|(^|\s)(الأب|الاب|الأم|الام|أب|أم)(\s|$)|parent|père|mère|fils|fille/i.test(v)) return "parent";
+  if (/طالب|هو|أنا|انا|أنت|انت|نفس|student|étudiant|moi|vous/i.test(v)) return "student";
   return undefined;
 }
 
