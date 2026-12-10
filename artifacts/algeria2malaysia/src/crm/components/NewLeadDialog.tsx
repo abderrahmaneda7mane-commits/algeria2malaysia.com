@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { normalizePhone } from "../lib/phone";
 import { useLocation } from "wouter";
 import { Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -10,7 +11,25 @@ import { Btn, ErrorBox, Field, Modal, TextArea, displayName } from "./ui";
 
 const EMPTY: LeadInput = { source: "whatsapp", stage: "new", university: "APU", intake: "March 2027", program_type: "university" };
 
-export default function NewLeadDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** A phone number written anywhere in shared text: +213 555 12 34 56, 0555123456, +60 11-1220 0603… */
+function phoneIn(text: string): string | undefined {
+  const m = text.match(/(?:\+|00)?\d[\d\s\-().]{7,18}\d/g) ?? [];
+  for (const raw of m) {
+    const d = normalizePhone(raw);
+    if (d.length >= 10 && d.length <= 15) return d;
+  }
+  return undefined;
+}
+
+export default function NewLeadDialog({
+  open, onClose, initialText, initialPhone,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** Text shared from WhatsApp (bot summary or a message), see /crm/new?text= */
+  initialText?: string;
+  initialPhone?: string;
+}) {
   const [, navigate] = useLocation();
   const create = useCreateLead();
   const { data: partners } = usePartners();
@@ -47,7 +66,20 @@ export default function NewLeadDialog({ open, onClose }: { open: boolean; onClos
       if (!parsed.partner_ref) parsed.partner_ref = partner.code;
     }
     if (Object.keys(parsed).length) setForm((f) => ({ ...f, ...parsed }));
+    // A number pasted with the text fills the phone if it's still empty
+    const phone = phoneIn(text);
+    if (phone) setForm((f) => (f.phone ? f : { ...f, phone }));
   }
+
+  // Shared from the phone: fill the form once the partner list is loaded (for "APU KARIM")
+  useEffect(() => {
+    if (!open || summary || form.phone || partners === undefined) return;
+    if (!initialText && !initialPhone) return;
+    if (initialText) applySummary(initialText);
+    const phone = normalizePhone(initialPhone) || (initialText ? phoneIn(initialText) : undefined);
+    if (phone) setForm((f) => ({ ...f, phone }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialText, initialPhone, partners]);
 
   async function save(force = false) {
     if (!form.phone && !form.full_name) {

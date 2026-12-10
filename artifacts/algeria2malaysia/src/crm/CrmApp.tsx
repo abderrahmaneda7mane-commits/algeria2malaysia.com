@@ -83,8 +83,18 @@ function Gate() {
   );
 }
 
+/** /crm/new?text=…&phone=… — opened from the phone's share sheet (iPhone Shortcut / Android) */
+function readShared(): { text?: string; phone?: string } | null {
+  if (!/\/crm\/new\/?$/.test(window.location.pathname)) return null;
+  const q = new URLSearchParams(window.location.search);
+  const text = [q.get("title"), q.get("text"), q.get("url")].filter(Boolean).join("\n").trim();
+  const phone = q.get("phone")?.trim();
+  return { text: text || undefined, phone: phone || undefined };
+}
+
 function Shell({ email }: { email: string }) {
-  const [newOpen, setNewOpen] = useState(false);
+  const [shared] = useState(readShared);
+  const [newOpen, setNewOpen] = useState(!!shared);
   const [, navigate] = useLocation();
 
   useLeadsRealtime(true, (lead) => {
@@ -131,11 +141,20 @@ function Shell({ email }: { email: string }) {
           <Route path="/partners/:id">{(params) => <PartnerPage id={params.id} />}</Route>
           <Route path="/commissions" component={CommissionsPage} />
           <Route path="/whatsapp" component={WhatsAppConnectPage} />
+          <Route path="/new" component={DashboardPage} />
           <Route><p className="py-16 text-center text-neutral-500">الصفحة غير موجودة.</p></Route>
         </Switch>
       </main>
 
-      <NewLeadDialog open={newOpen} onClose={() => setNewOpen(false)} />
+      <NewLeadDialog
+        open={newOpen}
+        onClose={() => {
+          setNewOpen(false);
+          if (shared) navigate("/", { replace: true });
+        }}
+        initialText={shared?.text}
+        initialPhone={shared?.phone}
+      />
     </>
   );
 }
