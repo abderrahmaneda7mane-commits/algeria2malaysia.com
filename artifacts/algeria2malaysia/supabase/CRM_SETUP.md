@@ -58,6 +58,17 @@
 في سطر [LEAD: …] زيد: | مرجع: <الكود أو الاسم أو "إعلان">
 ```
 
+## 6. ربط الواتساب أوتوماتيكياً (`/api/whatsapp`)
+1. Meta for Developers ← App (Business) ← WhatsApp ← ربط رقم تطبيق WhatsApp Business (Coexistence) ← وافق على **مشاركة سجل المحادثات**.
+2. Vercel ← Settings ← Environment Variables (Production + Preview) ← ثم **Redeploy**:
+   - `WHATSAPP_VERIFY_TOKEN` كلمة تختارها
+   - `WHATSAPP_APP_SECRET` من Meta ← App settings ← Basic
+   - `SUPABASE_SERVICE_ROLE_KEY` من Supabase ← Project Settings ← API Keys (سري، Vercel برك)
+3. Meta ← WhatsApp ← Configuration ← Webhook: `https://algeria2malaysia.com/api/whatsapp` + نفس الـ Verify token،
+   واشترك في: `messages`، `smb_message_echoes`، `history`، `smb_app_state_sync`.
+4. الخدمة: رقم جديد ← عميل جديد (مع الشريك من `APU KARIM`)؛ سطر `[LEAD: …]` تاع البوت يعمّر الخانات؛
+   المحادثات القديمة تولّي عملاء مرة وحدة وقت الربط؛ جهات الاتصال تعطي غير الاسم للعملاء اللي ما عندهمش اسم.
+
 ## ملاحظات
 - فورمات الموقع تكمل تبعث الإيميل (EmailJS) كيما قبل؛ الـ CRM نسخة زيادة، وإذا Supabase طاح ما يوقفش الفورم.
 - رقم الجواز تاع نموذج "تقديم جامعة" ما يتسجلش في الـ CRM (يبقى في Google Form برك).

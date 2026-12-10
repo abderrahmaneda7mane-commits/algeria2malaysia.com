@@ -12,6 +12,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  *                                     link the partner ("APU KARIM"), log the message in the timeline
  *     - field "smb_message_echoes"  → a message sent from our Business app / bot: if it carries the
  *                                     bot's "[LEAD: …]" summary, fill the lead's fields from it
+ *     - field "history"             → old chats, sent once when the number is connected: one lead per chat
+ *     - field "smb_app_state_sync"  → saved contacts: only used to name leads that have no name
  *
  * Env (Vercel → Settings → Environment Variables, never in the code):
  *   WHATSAPP_VERIFY_TOKEN       any secret word, also typed in Meta → Webhook → Verify token
@@ -57,6 +59,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           for (const m of v.messages ?? []) await onIncoming(db, m, names.get(m.from));
         } else if (change.field === "smb_message_echoes") {
           for (const m of v.message_echoes ?? []) await onOutgoing(db, m);
+        } else if (change.field === "history") {
+          await onHistory(db, v.history ?? []);
+        } else if (change.field === "smb_app_state_sync") {
+          await onContacts(db, v.state_sync ?? []);
         }
       }
     }
@@ -171,9 +177,95 @@ async function onOutgoing(db: SupabaseClient, m: WaMessage) {
   await logActivity(db, lead.id, `ملخص البوت: ${text}`, m.id);
 }
 
+/**
+ * Old chats (sent once, in chunks, when the Business app number is connected with
+ * "share chat history"). Every chat becomes a lead if its number is not in the CRM yet.
+ * Done in bulk (one read + one insert per chunk) so big histories fit in the function's time limit.
+ * Individual old messages are not copied into the timeline: they stay in WhatsApp.
+ */
+async function onHistory(db: SupabaseClient, chunks: HistoryChunk[]) {
+  const threads = new Map<string, WaMessage[]>();
+  for (const chunk of chunks) {
+    for (const t of chunk.threads ?? []) {
+      const phone = digits(t.id);
+      if (phone) threads.set(phone, [...(threads.get(phone) ?? []), ...(t.messages ?? [])]);
+    }
+  }
+  if (!threads.size) return;
+
+  const existing = await existingPhones(db, [...threads.keys()]);
+  const partners = await activePartners(db);
+  const rows = [...threads]
+    .filter(([phone]) => !existing.has(phone))
+    .map(([phone, messages]) => {
+      const fromClient = messages
+        .filter((m) => digits(m.from) === phone)
+        .sort((a, b) => Number(a.timestamp ?? 0) - Number(b.timestamp ?? 0));
+      const first = fromClient[0] ? messageText(fromClient[0]) : "";
+      const summary = messages.map(messageText).reverse().find((t) => /LEAD\s*:/i.test(t));
+      const partner = pickPartner(partners, first) ?? (summary ? pickPartner(partners, parseLeadSummary(summary).partner_ref ?? "") : null);
+      const { partner_ref: _ref, ...fields } = summary ? parseLeadSummary(summary) : ({} as Parsed);
+      return {
+        ...fields,
+        phone,
+        source: "whatsapp",
+        stage: "new",
+        partner_id: partner?.id ?? null,
+        partner_ref: partner?.code ?? null,
+        bot_summary: summary?.slice(0, 2000) ?? null,
+        details: {
+          whatsapp: {
+            imported_from_history: true,
+            first_message: first.slice(0, 1000) || null,
+            first_contact_at: fromClient[0]?.timestamp
+              ? new Date(Number(fromClient[0].timestamp) * 1000).toISOString()
+              : null,
+          },
+        },
+      };
+    });
+
+  for (let i = 0; i < rows.length; i += 200) {
+    const { error } = await db.from("leads").insert(rows.slice(i, i + 200));
+    if (error) throw error;
+  }
+}
+
+/**
+ * Contacts saved in the Business app. Not turned into leads (the phone book also has friends,
+ * suppliers…); they only give a name to leads that don't have one yet.
+ */
+async function onContacts(db: SupabaseClient, items: StateSyncItem[]) {
+  for (const item of items) {
+    if (item.type !== "contact" || item.action === "remove") continue;
+    const phone = digits(item.contact?.phone_number);
+    const name = (item.contact?.full_name || item.contact?.first_name || "").trim().slice(0, 120);
+    if (!phone || !name) continue;
+    const { error } = await db.from("leads").update({ full_name: name }).eq("phone", phone).is("full_name", null);
+    if (error) throw error;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+async function existingPhones(db: SupabaseClient, phones: string[]): Promise<Set<string>> {
+  const found = new Set<string>();
+  for (let i = 0; i < phones.length; i += 200) {
+    const { data, error } = await db.from("leads").select("phone").in("phone", phones.slice(i, i + 200));
+    if (error) throw error;
+    for (const r of data ?? []) if (r.phone) found.add(r.phone);
+  }
+  return found;
+}
+
+type PartnerRow = { id: string; code: string; name: string };
+
+async function activePartners(db: SupabaseClient): Promise<PartnerRow[]> {
+  const { data, error } = await db.from("partners").select("id, code, name").eq("active", true);
+  return error || !data ? [] : data;
+}
 
 type LeadRow = { id: string; partner_id: string | null; full_name: string | null };
 
@@ -210,15 +302,18 @@ async function logActivity(db: SupabaseClient, leadId: string, body: string, mes
 const NOT_CODES = new Set(["APU", "AI", "CYBER", "FINTECH", "LEAD", "A", "B", "C"]);
 
 /** Same rule as the CRM: a partner code anywhere in the text ("APU KARIM"), or the partner's exact name. */
-async function matchPartner(db: SupabaseClient, text: string): Promise<{ id: string; code: string } | null> {
+async function matchPartner(db: SupabaseClient, text: string): Promise<PartnerRow | null> {
   if (!text.trim()) return null;
-  const { data, error } = await db.from("partners").select("id, code, name").eq("active", true);
-  if (error || !data) return null;
+  return pickPartner(await activePartners(db), text);
+}
+
+function pickPartner(partners: PartnerRow[], text: string): PartnerRow | null {
+  if (!text.trim()) return null;
   const tokens = text.toUpperCase().split(/[^A-Z0-9_-]+/).filter((t) => t.length >= 2 && !NOT_CODES.has(t));
-  const byCode = data.find((p) => tokens.includes(p.code));
+  const byCode = partners.find((p) => tokens.includes(p.code));
   if (byCode) return byCode;
   const t = text.trim().toLowerCase();
-  return data.find((p) => String(p.name).trim().toLowerCase() === t) ?? null;
+  return partners.find((p) => String(p.name).trim().toLowerCase() === t) ?? null;
 }
 
 function digits(v: string | undefined): string {
@@ -328,6 +423,7 @@ function videoOf(v: string): "cyber" | "ai" | "fintech" | undefined {
 
 type WaMessage = {
   id?: string;
+  timestamp?: string;
   from?: string;
   to?: string;
   type?: string;
@@ -339,6 +435,14 @@ type WaMessage = {
   document?: { caption?: string };
 };
 
+type HistoryChunk = { threads?: { id?: string; messages?: WaMessage[] }[] };
+
+type StateSyncItem = {
+  type?: string;
+  action?: string;
+  contact?: { full_name?: string; first_name?: string; phone_number?: string };
+};
+
 type WebhookBody = {
   entry?: {
     changes?: {
@@ -347,6 +451,8 @@ type WebhookBody = {
         contacts?: { wa_id?: string; profile?: { name?: string } }[];
         messages?: WaMessage[];
         message_echoes?: WaMessage[];
+        history?: HistoryChunk[];
+        state_sync?: StateSyncItem[];
       };
     }[];
   }[];
