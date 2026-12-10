@@ -4,6 +4,7 @@ import HomePage from "@/pages/home/HomePage";
 import UniversitiesPage from "@/pages/universities/UniversitiesPage";
 import CompareUniversitiesPage from "@/pages/universities/CompareUniversitiesPage";
 import APUCoursesPage from "@/pages/universities/courses/APUCoursesPage";
+import APUBrochurePage from "@/pages/universities/APUBrochurePage";
 import TaylorsCoursesPage from "@/pages/universities/courses/TaylorsCoursesPage";
 import MMUCoursesPage from "@/pages/universities/courses/MMUCoursesPage";
 import UniKLCoursesPage from "@/pages/universities/courses/UniKLCoursesPage";
@@ -37,6 +38,7 @@ export const PAGES_WITH_NAVBAR = new Set<Page>([
   "search", "compare", "consultation",
   "stratford-institute", "bigben-institute", "erican-institute",
   "sheffield-institute", "bright-institute", "cambright-institute",
+  "apu-brochure",
 ]);
 
 export const PAGES_WITH_FOOTER = new Set<Page>([
@@ -59,6 +61,7 @@ export default function Router({ page, state }: RouterProps) {
     case "universities":        return <UniversitiesPage />;
     case "compare":             return <CompareUniversitiesPage />;
     case "apu":                 return <APUCoursesPage />;
+    case "apu-brochure":        return <APUBrochurePage />;
     case "taylors":             return <TaylorsCoursesPage />;
     case "mmu":                 return <MMUCoursesPage />;
     case "unikl":               return <UniKLCoursesPage />;
