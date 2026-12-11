@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { CheckCircle2, Loader2, MessageCircle, Paperclip, ShieldCheck, X } from "lucide-react";
+import { Award, BookOpen, CheckCircle2, FileCheck2, GraduationCap, Info, Loader2, MessageCircle, Paperclip, ShieldCheck, UserSquare2, X } from "lucide-react";
 import { useSEO } from "@/hooks/useSEO";
 import { setNavForceScrolled } from "@/hooks/useNavigate";
 import { supabase } from "@/lib/supabase";
-import { GuideToggle, UploadRules } from "./UploadGuide";
+import { GuidePanel, HINT, type GuideKey } from "./UploadGuide";
 import { DOC_BUCKET, DOC_MIME, MAX_DOC_BYTES, type DocKind } from "../../../api/_lib/docs";
 
 /**
@@ -29,14 +29,14 @@ const LEVELS = [
   "ثانوي / متوسط",
 ];
 const DURATIONS = ["شهر واحد", "3 أشهر", "6 أشهر", "سنة", "بكالوريوس 3 سنوات", "ماستر سنة إلى سنتين", "ما عرفتش بعد"];
-const DOC_STATUS = ["جاهز", "قيد التحضير", "لا"] as const;
+const DOC_STATUS = ["جاهز", "قيد التحضير", "ما عنديش"] as const;
 const IELTS = ["نعم عندي", "لا", "راني نحضّر"];
 const ENGLISH = ["مبتدئ", "A2", "B1", "B2", "C1", "ما نعرفش"];
 const DOCS = [
-  { key: "passport", label: "جواز السفر", multiple: false },
-  { key: "photo", label: "صورة بخلفية بيضاء", multiple: false },
-  { key: "certificates", label: "الشهادات الأصلية والمترجمة", multiple: true },
-  { key: "transcripts", label: "كشف النقاط الأصلي والمترجم", multiple: true },
+  { key: "passport", label: "جواز السفر", multiple: false, icon: BookOpen },
+  { key: "photo", label: "صورة بخلفية بيضاء", multiple: false, icon: UserSquare2 },
+  { key: "certificates", label: "الشهادات", multiple: true, icon: GraduationCap },
+  { key: "transcripts", label: "كشف النقاط", multiple: true, icon: FileCheck2 },
 ] as const;
 
 type DocKey = (typeof DOCS)[number]["key"];
@@ -274,35 +274,25 @@ export default function StudentFormPage() {
         <Section title="شهادة IELTS">
           <Chips label="عندك شهادة IELTS؟" options={IELTS} value={f.ielts} onChange={(v) => set("ielts", v)} />
           {f.ielts === "نعم عندي" && (
-            <div className="space-y-2">
-              <FilePick label="ارفع شهادة IELTS (اختياري)" files={files.ielts} multiple={false}
-                onAdd={(l) => addFiles("ielts", l, false)} onRemove={(i) => removeFile("ielts", i)} />
-              <GuideToggle kind="ielts" />
-            </div>
+            <DocRow kind="ielts" label="شهادة IELTS (اختياري)" icon={<Award className="size-[18px]" />}
+              files={files.ielts} multiple={false}
+              onAdd={(l) => addFiles("ielts", l, false)} onRemove={(i) => removeFile("ielts", i)} />
           )}
           <Chips label="مستواك في الإنجليزية" options={ENGLISH} value={f.english} onChange={(v) => set("english", v)} />
         </Section>
 
         <Section title="الوثائق">
-          <p className="-mt-1 text-xs text-neutral-500">
-            إذا الوثيقة واجدة عندك، ارفعها هنا. إذا ماشي واجدة، قلنا برك وين راهي.
+          <p className="-mt-1 text-xs leading-relaxed text-neutral-500">
+            ارفع اللي واجد عندك: PDF مسكاني واضح، 10 ميغا كحد أقصى. اضغط <Info className="inline size-3.5 align-[-2px]" /> باش تشوف الشروط والمثال.
           </p>
-          <UploadRules />
-          {DOCS.map((d) => (
-            <div key={d.key} className="space-y-2 border-t border-neutral-100 pt-3 first-of-type:border-0 first-of-type:pt-0">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="text-sm font-semibold text-neutral-800">{d.label}</div>
-                <GuideToggle kind={d.key} />
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {DOC_STATUS.map((s) => (
-                  <Chip key={s} active={f.docs[d.key] === s} onClick={() => setDoc(d.key, s)}>{s}</Chip>
-                ))}
-              </div>
-              <FilePick files={files[d.key]} multiple={d.multiple}
+          <div className="space-y-2.5">
+            {DOCS.map((d) => (
+              <DocRow key={d.key} kind={d.key} label={d.label} icon={<d.icon className="size-[18px]" />}
+                status={f.docs[d.key]} onStatus={(v) => setDoc(d.key, v)}
+                files={files[d.key]} multiple={d.multiple}
                 onAdd={(l) => addFiles(d.key, l, d.multiple)} onRemove={(i) => removeFile(d.key, i)} />
-            </div>
-          ))}
+            ))}
+          </div>
           {fileError && <p className="text-xs font-semibold text-red-700">{fileError}</p>}
         </Section>
 
@@ -419,33 +409,67 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
   );
 }
 
-function FilePick({ label, files, multiple, onAdd, onRemove }: {
-  label?: string; files: File[]; multiple: boolean; onAdd: (l: FileList | null) => void; onRemove: (i: number) => void;
+function DocRow({ kind, label, icon, status, onStatus, files, multiple, onAdd, onRemove }: {
+  kind: GuideKey; label: string; icon: ReactNode;
+  status?: string; onStatus?: (v: string) => void;
+  files: File[]; multiple: boolean; onAdd: (l: FileList | null) => void; onRemove: (i: number) => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const uploaded = files.length > 0;
   return (
-    <div>
-      {label && <div className="mb-1.5 text-sm font-semibold text-neutral-800">{label}</div>}
-      {files.length > 0 && (
-        <ul className="mb-2 space-y-1">
+    <div className={`rounded-xl border p-3 transition-colors ${uploaded ? "border-brand-200 bg-brand-50/40" : "border-neutral-200 bg-white"}`}>
+      <div className="flex items-center gap-3">
+        <div className={`grid size-9 shrink-0 place-items-center rounded-lg ${uploaded ? "bg-brand-600 text-white" : "bg-neutral-100 text-neutral-600"}`}>
+          {uploaded ? <CheckCircle2 className="size-[18px]" /> : icon}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1">
+            <span className="text-sm font-bold text-neutral-900">{label}</span>
+            <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={`شروط ${label}`}
+              className={`rounded-full p-0.5 transition-colors ${open ? "text-brand-700" : "text-neutral-400 hover:text-brand-700"}`}>
+              <Info className="size-4" />
+            </button>
+          </div>
+          <p className="truncate text-xs text-neutral-500">{HINT[kind]}</p>
+        </div>
+        {(multiple || !uploaded) && (
+          <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-brand-700 px-3 py-2 text-xs font-bold text-white hover:bg-brand-800">
+            <Paperclip className="size-3.5" /> {uploaded ? "زيد" : "ارفع"}
+            <input type="file" accept={ACCEPT} multiple={multiple} className="sr-only"
+              onChange={(e) => { onAdd(e.target.files); e.target.value = ""; }} />
+          </label>
+        )}
+      </div>
+
+      {uploaded ? (
+        <ul className="mt-2.5 space-y-1">
           {files.map((file, i) => (
-            <li key={`${file.name}-${i}`} className="flex items-center gap-2 rounded-lg bg-brand-50 px-3 py-1.5 text-xs text-brand-900">
-              <Paperclip className="size-3.5 shrink-0" />
+            <li key={`${file.name}-${i}`} className="flex items-center gap-2 rounded-md bg-white px-2.5 py-1.5 text-xs text-neutral-700 ring-1 ring-brand-100">
+              <Paperclip className="size-3.5 shrink-0 text-brand-600" />
               <span className="min-w-0 flex-1 truncate" dir="auto">{file.name}</span>
-              <span className="shrink-0 tabular-nums text-brand-700">{(file.size / 1024 / 1024).toFixed(1)} MB</span>
-              <button type="button" onClick={() => onRemove(i)} className="rounded p-0.5 hover:bg-brand-100" aria-label={`نحّي ${file.name}`}>
+              <span className="shrink-0 tabular-nums text-neutral-400">{(file.size / 1024 / 1024).toFixed(1)} MB</span>
+              <button type="button" onClick={() => onRemove(i)} className="rounded p-0.5 text-neutral-400 hover:bg-neutral-100 hover:text-red-600" aria-label={`نحّي ${file.name}`}>
                 <X className="size-3.5" />
               </button>
             </li>
           ))}
         </ul>
-      )}
-      {(multiple || files.length === 0) && (
-        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-brand-400 px-3.5 py-1.5 text-sm font-semibold text-brand-800 hover:bg-brand-50">
-          <Paperclip className="size-4" /> {files.length ? "زيد ملف" : "ارفع الملف"}
-          <input type="file" accept={ACCEPT} multiple={multiple} className="sr-only"
-            onChange={(e) => { onAdd(e.target.files); e.target.value = ""; }} />
-        </label>
-      )}
+      ) : onStatus ? (
+        <div className="mt-2.5 flex items-center gap-2 ps-12">
+          <span className="text-[11px] text-neutral-400">ولا قلنا:</span>
+          <div className="inline-flex rounded-lg bg-neutral-100 p-0.5" role="radiogroup" aria-label={`حالة ${label}`}>
+            {DOC_STATUS.map((s) => (
+              <button key={s} type="button" role="radio" aria-checked={status === s} onClick={() => onStatus(s)}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  status === s ? "bg-white text-brand-800 shadow-sm" : "text-neutral-500 hover:text-neutral-800"}`}>
+                {s}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      <GuidePanel kind={kind} open={open} />
     </div>
   );
 }

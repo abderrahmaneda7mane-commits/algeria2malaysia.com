@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, ChevronDown, Download, X, ZoomIn } from "lucide-react";
+import { Check, Download, X, ZoomIn } from "lucide-react";
 
 /**
  * How to scan and upload each document, with real examples (public/form/*).
@@ -8,7 +8,7 @@ import { Check, ChevronDown, Download, X, ZoomIn } from "lucide-react";
  * Photo rules follow the EMGS passport-photo guidelines (white background, 35 x 50 mm).
  */
 
-type GuideKey = "passport" | "photo" | "certificates" | "transcripts" | "ielts";
+export type GuideKey = "passport" | "photo" | "certificates" | "transcripts" | "ielts";
 
 interface Guide {
   title: string;
@@ -90,38 +90,21 @@ const GUIDES: Record<GuideKey, Guide> = {
   },
 };
 
-/** The general box at the top of the documents section. */
-export function UploadRules() {
-  return (
-    <div className="rounded-xl border border-brand-100 bg-brand-50/60 p-3.5 text-sm">
-      <div className="mb-2 font-extrabold text-brand-900">قبل ما ترفع</div>
-      <ul className="space-y-1.5 text-neutral-700">
-        <Li ok>ملف PDF مسكاني لكل وثيقة (صورة JPG مقبولة للصورة الشخصية).</Li>
-        <Li ok>واضح، بالألوان، كامل الحواف، بلا ظل.</Li>
-        <Li ok>10 ميغا كحد أقصى للملف. إذا كبير، صغّرو بـ "Compress PDF".</Li>
-        <Li>ما تبعثش صور بالتيليفون مايلين ولا سكرين شوت من الواتساب.</Li>
-        <Li>ما تخبيش حتى معلومة في الوثائق تاعك. الأمثلة هنا مخبية برك باش نحميو صحابها.</Li>
-      </ul>
-    </div>
-  );
-}
+/** One short line under each document title. */
+export const HINT: Record<GuideKey, string> = {
+  passport: "كل الصفحات من الغلاف للغلاف، في PDF واحد",
+  photo: "خلفية بيضاء، 35 × 50 ملم، عند مصوّر",
+  certificates: "الأصل + الترجمة للإنجليزية",
+  transcripts: "الباك وكل السنوات الجامعية، مع الترجمة",
+  ielts: "شهادة النتيجة كاملة (Test Report Form)",
+};
 
-/** "شوف كيفاش" under one document. */
-export function GuideToggle({ kind }: { kind: GuideKey }) {
-  const [open, setOpen] = useState(false);
+/** The rules and examples of one document, opened from its ⓘ button. */
+export function GuidePanel({ kind, open }: { kind: GuideKey; open: boolean }) {
   const [zoom, setZoom] = useState<string | null>(null);
   const g = GUIDES[kind];
   return (
-    <div>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        className="inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:text-brand-900"
-      >
-        {open ? "خبّي الشرح" : "شوف كيفاش + مثال"}
-        <ChevronDown className={`size-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
+    <>
       <AnimatePresence initial={false}>
         {open && (
           <motion.div
@@ -130,32 +113,35 @@ export function GuideToggle({ kind }: { kind: GuideKey }) {
             exit={{ height: 0, opacity: 0 }}
             className="overflow-hidden"
           >
-            <div className="mt-2 space-y-3 rounded-xl bg-neutral-50 p-3 text-sm ring-1 ring-neutral-200">
-              <div className="font-extrabold text-neutral-900">{g.title}</div>
-              <ul className="space-y-1.5 text-neutral-700">{g.do.map((t) => <Li key={t} ok>{t}</Li>)}</ul>
-              <div className="text-xs font-extrabold text-red-700">أخطاء تجنّبها</div>
-              <ul className="space-y-1.5 text-neutral-700">{g.avoid.map((t) => <Li key={t}>{t}</Li>)}</ul>
+            <div className="mt-3 grid gap-3 rounded-lg bg-neutral-50 p-3 text-[13px] sm:grid-cols-2">
+              <div>
+                <div className="mb-1.5 text-xs font-extrabold text-brand-800">المطلوب</div>
+                <ul className="space-y-1 text-neutral-700">{g.do.map((t) => <Li key={t} ok>{t}</Li>)}</ul>
+              </div>
+              <div>
+                <div className="mb-1.5 text-xs font-extrabold text-red-700">أخطاء تجنّبها</div>
+                <ul className="space-y-1 text-neutral-700">{g.avoid.map((t) => <Li key={t}>{t}</Li>)}</ul>
+              </div>
               {g.examples && (
-                <div className={`grid gap-2 ${g.examples.length > 1 ? "grid-cols-3" : "grid-cols-1"}`}>
+                <div className={`grid gap-2 sm:col-span-2 ${g.examples.length > 1 ? "grid-cols-3" : "grid-cols-1"}`}>
                   {g.examples.map((ex) => (
                     <button
                       key={ex.src}
                       type="button"
                       onClick={() => setZoom(ex.src)}
-                      className="group relative overflow-hidden rounded-lg bg-white text-start ring-1 ring-neutral-200"
+                      className="group relative overflow-hidden rounded-md bg-white ring-1 ring-neutral-200"
+                      aria-label={`تكبير: ${ex.caption}`}
                     >
-                      <img src={ex.src} alt={ex.caption} loading="lazy" className={`w-full object-cover ${g.examples!.length > 1 ? "aspect-[4/3]" : "max-h-72 object-top"}`} />
-                      <span className="absolute end-1.5 top-1.5 rounded-full bg-black/50 p-1 text-white opacity-80 group-hover:opacity-100">
-                        <ZoomIn className="size-3.5" />
-                      </span>
-                      <span className="block px-1.5 py-1 text-[11px] leading-tight text-neutral-600">{ex.caption}</span>
+                      <img src={ex.src} alt={ex.caption} loading="lazy"
+                        className={`w-full object-cover ${g.examples!.length > 1 ? "aspect-[4/3]" : "max-h-64 object-top"}`} />
+                      <span className="absolute end-1 top-1 rounded-full bg-black/45 p-1 text-white"><ZoomIn className="size-3" /></span>
                     </button>
                   ))}
                 </div>
               )}
               {g.download && (
                 <a href={g.download.href} target="_blank" rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-brand-800 ring-1 ring-brand-200 hover:bg-brand-50">
+                  className="inline-flex w-fit items-center gap-1.5 text-xs font-bold text-brand-700 hover:text-brand-900 sm:col-span-2">
                   <Download className="size-3.5" /> {g.download.label}
                 </a>
               )}
@@ -171,7 +157,7 @@ export function GuideToggle({ kind }: { kind: GuideKey }) {
           </button>
         </div>
       )}
-    </div>
+    </>
   );
 }
 
