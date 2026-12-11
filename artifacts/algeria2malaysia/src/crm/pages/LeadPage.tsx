@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { INTAKE_LABEL } from "../../../api/_lib/leadMerge";
 import { Link, useLocation } from "wouter";
 import { ArrowRight, Phone, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -165,20 +166,27 @@ function LeadView({ lead }: { lead: Lead }) {
 
           {details.length > 0 && (
             <Card className="p-4">
-              <h2 className="mb-3 text-sm font-bold">بيانات نموذج الموقع</h2>
-              {details.map(([form, data]) => (
-                <div key={form} className="mb-3 last:mb-0">
-                  <div className="mb-1 text-xs font-bold text-brand-800">{SOURCE_LABEL[form as keyof typeof SOURCE_LABEL] ?? form}</div>
-                  <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
-                    {Object.entries((data ?? {}) as Record<string, unknown>).map(([k, v]) => (
-                      <div key={k} className="flex gap-2 border-b border-neutral-100 py-1">
-                        <dt className="shrink-0 text-xs text-neutral-500">{k}</dt>
-                        <dd className="min-w-0 break-words text-xs font-medium" dir="auto">{String(v ?? "—") || "—"}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-              ))}
+              <h2 className="mb-3 text-sm font-bold">بيانات الملف (واتساب / الاستمارة / الموقع)</h2>
+              {details.map(([form, data]) => {
+                const rows = detailRows(data);
+                const when = (data as Record<string, unknown> | null)?.updated_at;
+                return (
+                  <div key={form} className="mb-4 last:mb-0">
+                    <div className="mb-1 flex items-center gap-2 text-xs font-bold text-brand-800">
+                      <span>{DETAIL_SOURCE[form] ?? SOURCE_LABEL[form as keyof typeof SOURCE_LABEL] ?? form}</span>
+                      {typeof when === "string" && <span className="font-normal text-neutral-400">· {shortDate(when)}</span>}
+                    </div>
+                    <dl className="grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
+                      {rows.map(([label, v]) => (
+                        <div key={label} className="flex gap-2 border-b border-neutral-100 py-1">
+                          <dt className="w-28 shrink-0 text-xs text-neutral-500">{label}</dt>
+                          <dd className="min-w-0 break-words text-xs font-medium" dir="auto">{v}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                );
+              })}
             </Card>
           )}
         </div>
@@ -296,4 +304,20 @@ function Timeline({ leadId }: { leadId: string }) {
       </div>
     </Card>
   );
+}
+
+/* ── Answers kept in lead.details, shown with Arabic labels in a fixed order ── */
+
+const DETAIL_SOURCE: Record<string, string> = {
+  whatsapp_ai: "ملف واتساب (AI)",
+  student_form: "استمارة الموقع /form",
+};
+
+function detailRows(data: unknown): [string, string][] {
+  const obj = (data ?? {}) as Record<string, unknown>;
+  const order = Object.keys(INTAKE_LABEL);
+  return Object.entries(obj)
+    .filter(([k, v]) => k !== "updated_at" && v !== null && v !== undefined && String(v).trim() !== "")
+    .sort(([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99))
+    .map(([k, v]) => [INTAKE_LABEL[k as keyof typeof INTAKE_LABEL] ?? k, typeof v === "object" ? JSON.stringify(v) : String(v)]);
 }

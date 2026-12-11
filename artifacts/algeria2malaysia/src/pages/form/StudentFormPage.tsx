@@ -27,6 +27,8 @@ const LEVELS = [
 ];
 const DURATIONS = ["شهر واحد", "3 أشهر", "6 أشهر", "سنة", "بكالوريوس 3 سنوات", "ماستر سنة إلى سنتين", "ما عرفتش بعد"];
 const DOC_STATUS = ["جاهز", "قيد التحضير", "لا"] as const;
+const IELTS = ["نعم عندي", "لا", "راني نحضّر"];
+const ENGLISH = ["مبتدئ", "A2", "B1", "B2", "C1", "ما نعرفش"];
 const DOCS = [
   { key: "passport", label: "جواز السفر" },
   { key: "photo", label: "صورة بخلفية بيضاء" },
@@ -48,6 +50,8 @@ interface FormState {
   goal: string;
   budget: string;
   ielts: string;
+  ieltsScore: string;
+  english: string;
   notes: string;
   docs: Record<DocKey, string>;
   website: string; // honeypot, stays empty for humans
@@ -67,10 +71,18 @@ function initial(): FormState {
     goal: "",
     budget: "",
     ielts: "",
+    ieltsScore: "",
+    english: "",
     notes: "",
     docs: { passport: "", photo: "", certificates: "", transcripts: "" },
     website: "",
   };
+}
+
+/** "نعم عندي — 6.5 — مستوى B2" : one line, same column as the WhatsApp file's IELTS answer */
+function ieltsText(f: FormState): string {
+  const has = f.ielts === "نعم عندي" ? `نعم${f.ieltsScore.trim() ? ` ${f.ieltsScore.trim()}` : ""}` : f.ielts === "لا" ? "لا يوجد" : f.ielts;
+  return [has, f.english && `مستوى الإنجليزية ${f.english}`].filter(Boolean).join(" — ");
 }
 
 function phoneOk(p: string): boolean {
@@ -115,7 +127,7 @@ export default function StudentFormPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           full_name: f.full_name, phone: f.phone, wilaya: f.wilaya, program: f.program, level,
-          duration: f.duration, start: f.start, goal: f.goal, budget: f.budget, ielts: f.ielts, notes: f.notes,
+          duration: f.duration, start: f.start, goal: f.goal, budget: f.budget, ielts: ieltsText(f), notes: f.notes,
           ...f.docs, website: f.website,
         }),
       });
@@ -182,7 +194,14 @@ export default function StudentFormPage() {
           <Input label="وقتاش حاب تبدا؟" value={f.start} onChange={(v) => set("start", v)} placeholder="مثال: مارس 2027" />
           <Input label="الهدف من الدراسة" value={f.goal} onChange={(v) => set("goal", v)} placeholder="مثال: ماستر ثم العمل في ماليزيا" />
           <Input label="الميزانية التقريبية للعام" value={f.budget} onChange={(v) => set("budget", v)} placeholder="بالأورو ولا بالدينار" />
-          <Input label="IELTS ولا مستوى الإنجليزية" value={f.ielts} onChange={(v) => set("ielts", v)} placeholder="مثال: ما عنديش، مستوى B1" />
+        </Section>
+
+        <Section title="شهادة IELTS">
+          <Chips label="عندك شهادة IELTS؟" options={IELTS} value={f.ielts} onChange={(v) => set("ielts", v)} />
+          {f.ielts === "نعم عندي" && (
+            <Input label="النتيجة (Band)" value={f.ieltsScore} onChange={(v) => set("ieltsScore", v)} inputMode="decimal" dir="ltr" placeholder="6.0" />
+          )}
+          <Chips label="مستواك في الإنجليزية" options={ENGLISH} value={f.english} onChange={(v) => set("english", v)} />
         </Section>
 
         <Section title="الوثائق">
@@ -206,7 +225,7 @@ export default function StudentFormPage() {
             rows={3}
             maxLength={600}
             className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
-            placeholder="سؤال، ملاحظة، أحسن وقت نعيطولك…"
+            placeholder="سؤال، ملاحظة، أحسن وقت نتواصلو معاك…"
           />
         </Section>
 
