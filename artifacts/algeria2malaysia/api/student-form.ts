@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { clean, normalizePhone, planMerge, type Intake, type LeadRow } from "./_lib/leadMerge.js"; // ".js": the package is ESM, Vercel resolves it to the .ts file
+import { DOC_LABEL, MAX_DOCS_PER_FORM, isDocKind, type DocKind } from "./_lib/docs.js";
 
 /**
  * POST /api/student-form — the /form page the WhatsApp bot sends to serious customers.
@@ -41,6 +42,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   if (!intake.program) return res.status(400).json({ ok: false, error: "program" });
 
+  // Files already sent to storage by /api/student-upload: only paths inside this phone's folder count.
+  const uploaded = new Set<DocKind>();
+  if (Array.isArray(body.documents)) {
+    for (const d of body.documents.slice(0, MAX_DOCS_PER_FORM) as { kind?: unknown; path?: unknown }[]) {
+      if (isDocKind(d?.kind) && typeof d.path === "string" && d.path.startsWith(`${phone}/`)) uploaded.add(d.kind);
+    }
+  }
+  for (const k of uploaded) {
+    if (k === "passport" || k === "photo" || k === "certificates" || k === "transcripts") intake[k] = "مرفوع";
+    if (k === "ielts") intake.ielts = [intake.ielts, "الشهادة مرفوعة"].filter(Boolean).join(" — ");
+  }
+  if (uploaded.size) {
+    intake.extra = { "الوثائق المرفوعة": [...uploaded].map((k) => DOC_LABEL[k]).join("، ") };
+  }
+  const docsNote = uploaded.size ? ` — رفع ${uploaded.size} وثيقة: ${[...uploaded].map((k) => DOC_LABEL[k]).join("، ")}` : "";
+
   const db = admin();
   if (!db) {
     console.error("student-form: SUPABASE_SERVICE_ROLE_KEY / SUPABASE_URL missing");
@@ -62,14 +79,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (plan.kind === "insert") {
       const { data, error } = await db.from("leads").insert(plan.row).select("id").single();
       if (error) throw error;
-      await db.from("lead_activities").insert({ lead_id: data.id, kind: "system", body: plan.activity, author: "website" });
+      await db.from("lead_activities").insert({ lead_id: data.id, kind: "system", body: plan.activity + docsNote, author: "website" });
     } else if (plan.kind === "update") {
       const { error } = await db.from("leads").update(plan.patch).eq("id", plan.id);
       if (error) throw error;
-      await db.from("lead_activities").insert({ lead_id: plan.id, kind: "system", body: plan.activity, author: "website" });
+      await db.from("lead_activities").insert({ lead_id: plan.id, kind: "system", body: plan.activity + docsNote, author: "website" });
     } else {
       await db.from("lead_activities").insert({
-        lead_id: plan.id, kind: "system", body: "عاود بعث استمارة الموقع (بلا معلومات جديدة)", author: "website",
+        lead_id: plan.id, kind: "system", body: "عاود بعث استمارة الموقع (بلا معلومات جديدة)" + docsNote, author: "website",
       });
     }
     return res.status(200).json({ ok: true });

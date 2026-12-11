@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { INTAKE_LABEL } from "../../../api/_lib/leadMerge";
+import DocumentsCard from "../components/DocumentsCard";
 import { Link, useLocation } from "wouter";
 import { ArrowRight, Phone, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -193,6 +194,7 @@ function LeadView({ lead }: { lead: Lead }) {
 
         <div className="space-y-4">
           {lead.partner_id && <PartnerBox lead={lead} />}
+          <DocumentsCard phone={lead.phone} />
           <Timeline leadId={lead.id} />
         </div>
       </div>

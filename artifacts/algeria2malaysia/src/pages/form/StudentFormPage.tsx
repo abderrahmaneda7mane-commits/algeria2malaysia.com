@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
-import { CheckCircle2, Loader2, MessageCircle, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Loader2, MessageCircle, Paperclip, ShieldCheck, X } from "lucide-react";
 import { useSEO } from "@/hooks/useSEO";
 import { setNavForceScrolled } from "@/hooks/useNavigate";
+import { supabase } from "@/lib/supabase";
+import { DOC_BUCKET, DOC_MIME, MAX_DOC_BYTES, type DocKind } from "../../../api/_lib/docs";
 
 /**
  * /form — the short file the WhatsApp bot sends to serious customers (Lead A) at the end of the chat:
@@ -30,13 +32,40 @@ const DOC_STATUS = ["جاهز", "قيد التحضير", "لا"] as const;
 const IELTS = ["نعم عندي", "لا", "راني نحضّر"];
 const ENGLISH = ["مبتدئ", "A2", "B1", "B2", "C1", "ما نعرفش"];
 const DOCS = [
-  { key: "passport", label: "جواز السفر" },
-  { key: "photo", label: "صورة بخلفية بيضاء" },
-  { key: "certificates", label: "الشهادات الأصلية والمترجمة" },
-  { key: "transcripts", label: "كشف النقاط الأصلي والمترجم" },
+  { key: "passport", label: "جواز السفر", multiple: false },
+  { key: "photo", label: "صورة بخلفية بيضاء", multiple: false },
+  { key: "certificates", label: "الشهادات الأصلية والمترجمة", multiple: true },
+  { key: "transcripts", label: "كشف النقاط الأصلي والمترجم", multiple: true },
 ] as const;
 
 type DocKey = (typeof DOCS)[number]["key"];
+type Files = Record<DocKind, File[]>;
+const NO_FILES = (): Files => ({ passport: [], photo: [], certificates: [], transcripts: [], ielts: [], other: [] });
+const ACCEPT = ".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,application/pdf,image/*";
+const MAX_FILES = 12;
+
+/** Some phones give HEIC photos an empty type: fall back on the extension. */
+function mimeOf(file: File): string {
+  if (file.type) return file.type.toLowerCase();
+  const ext = file.name.split(".").pop()?.toLowerCase();
+  return ext === "heic" ? "image/heic" : ext === "heif" ? "image/heif" : ext === "pdf" ? "application/pdf" : "";
+}
+
+/** Ask our server for a one-time slot, then send the file straight to the private storage. */
+async function uploadOne(phone: string, kind: DocKind, file: File): Promise<string> {
+  if (!supabase) throw new Error("storage");
+  const type = mimeOf(file);
+  const r = await fetch("/api/student-upload", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone, kind, name: file.name, type, size: file.size }),
+  });
+  if (!r.ok) throw new Error(`slot ${r.status}`);
+  const { path, token } = (await r.json()) as { path: string; token: string };
+  const { error } = await supabase.storage.from(DOC_BUCKET).uploadToSignedUrl(path, token, file, { contentType: type });
+  if (error) throw error;
+  return path;
+}
 
 interface FormState {
   full_name: string;
@@ -50,7 +79,6 @@ interface FormState {
   goal: string;
   budget: string;
   ielts: string;
-  ieltsScore: string;
   english: string;
   notes: string;
   docs: Record<DocKey, string>;
@@ -71,7 +99,6 @@ function initial(): FormState {
     goal: "",
     budget: "",
     ielts: "",
-    ieltsScore: "",
     english: "",
     notes: "",
     docs: { passport: "", photo: "", certificates: "", transcripts: "" },
@@ -79,9 +106,9 @@ function initial(): FormState {
   };
 }
 
-/** "نعم عندي — 6.5 — مستوى B2" : one line, same column as the WhatsApp file's IELTS answer */
+/** "نعم — مستوى B2" : one line, same column as the WhatsApp file's IELTS answer */
 function ieltsText(f: FormState): string {
-  const has = f.ielts === "نعم عندي" ? `نعم${f.ieltsScore.trim() ? ` ${f.ieltsScore.trim()}` : ""}` : f.ielts === "لا" ? "لا يوجد" : f.ielts;
+  const has = f.ielts === "نعم عندي" ? "نعم" : f.ielts === "لا" ? "لا يوجد" : f.ielts;
   return [has, f.english && `مستوى الإنجليزية ${f.english}`].filter(Boolean).join(" — ");
 }
 
@@ -107,6 +134,31 @@ export default function StudentFormPage() {
   const [f, setF] = useState<FormState>(initial);
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [touched, setTouched] = useState(false);
+  const [files, setFiles] = useState<Files>(NO_FILES);
+  const [fileError, setFileError] = useState("");
+  const [progress, setProgress] = useState("");
+  const [failed, setFailed] = useState<string[]>([]);
+  const fileCount = Object.values(files).reduce((n, l) => n + l.length, 0);
+
+  function addFiles(kind: DocKind, list: FileList | null, multiple: boolean) {
+    if (!list?.length) return;
+    setFileError("");
+    const ok: File[] = [];
+    for (const file of Array.from(list)) {
+      if (!DOC_MIME[mimeOf(file)]) { setFileError(`«${file.name}»: صيغة ماشي مقبولة. ابعث PDF ولا صورة (JPG / PNG).`); continue; }
+      if (file.size > MAX_DOC_BYTES) { setFileError(`«${file.name}» كبير بزاف (أكثر من 10 ميغا).`); continue; }
+      ok.push(file);
+    }
+    if (!ok.length) return;
+    setFiles((cur) => {
+      const room = MAX_FILES - Object.values(cur).reduce((n, l) => n + l.length, 0);
+      if (room <= 0) { setFileError(`${MAX_FILES} ملفات كحد أقصى.`); return cur; }
+      const next = multiple ? [...cur[kind], ...ok].slice(0, cur[kind].length + room) : ok.slice(0, 1);
+      return { ...cur, [kind]: next };
+    });
+    if (kind !== "ielts" && kind !== "other") setF((s) => ({ ...s, docs: { ...s.docs, [kind]: "جاهز" } }));
+  }
+  const removeFile = (kind: DocKind, i: number) => setFiles((cur) => ({ ...cur, [kind]: cur[kind].filter((_, j) => j !== i) }));
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setF((s) => ({ ...s, [k]: v }));
   const setDoc = (k: DocKey, v: string) => setF((s) => ({ ...s, docs: { ...s.docs, [k]: s.docs[k] === v ? "" : v } }));
 
@@ -121,6 +173,21 @@ export default function StudentFormPage() {
     if (errors.phone || errors.program) return;
     setState("sending");
     try {
+      // 1. Documents first, straight to the private storage (one failure doesn't block the rest)
+      const documents: { kind: DocKind; path: string }[] = [];
+      const lost: string[] = [];
+      const queue = (Object.entries(files) as [DocKind, File[]][]).flatMap(([kind, l]) => l.map((file) => ({ kind, file })));
+      for (let i = 0; i < queue.length; i++) {
+        setProgress(`نرفع الوثائق ${i + 1} / ${queue.length}…`);
+        try {
+          documents.push({ kind: queue[i].kind, path: await uploadOne(f.phone, queue[i].kind, queue[i].file) });
+        } catch {
+          lost.push(queue[i].file.name);
+        }
+      }
+      setFailed(lost);
+      setProgress("نبعثو المعلومات…");
+
       const level = [f.level, f.average && `المعدل ${f.average}`].filter(Boolean).join(" — ");
       const res = await fetch("/api/student-form", {
         method: "POST",
@@ -128,14 +195,16 @@ export default function StudentFormPage() {
         body: JSON.stringify({
           full_name: f.full_name, phone: f.phone, wilaya: f.wilaya, program: f.program, level,
           duration: f.duration, start: f.start, goal: f.goal, budget: f.budget, ielts: ieltsText(f), notes: f.notes,
-          ...f.docs, website: f.website,
+          ...f.docs, documents, website: f.website,
         }),
       });
       if (!res.ok) throw new Error(String(res.status));
       setState("done");
+      setProgress("");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch {
       setState("error");
+      setProgress("");
     }
   }
 
@@ -146,6 +215,11 @@ export default function StudentFormPage() {
           <CheckCircle2 className="mx-auto mb-4 size-16 text-brand-600" />
           <h1 className="mb-2 text-2xl font-extrabold text-neutral-900">وصلتنا معلوماتك، شكرا!</h1>
           <p className="mb-8 text-neutral-600">مستشارنا يدرس ملفك ويتواصل معك في أقرب وقت على الواتساب.</p>
+          {failed.length > 0 && (
+            <p className="mx-auto mb-6 max-w-sm rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              ما ترفعوش: {failed.join("، ")}. ابعثهم لنا على الواتساب.
+            </p>
+          )}
           <a
             href={`https://wa.me/${WA_NUMBER}`}
             className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-5 py-3 font-bold text-white hover:bg-[#1ebe5a]"
@@ -199,23 +273,29 @@ export default function StudentFormPage() {
         <Section title="شهادة IELTS">
           <Chips label="عندك شهادة IELTS؟" options={IELTS} value={f.ielts} onChange={(v) => set("ielts", v)} />
           {f.ielts === "نعم عندي" && (
-            <Input label="النتيجة (Band)" value={f.ieltsScore} onChange={(v) => set("ieltsScore", v)} inputMode="decimal" dir="ltr" placeholder="6.0" />
+            <FilePick label="ارفع شهادة IELTS (اختياري)" files={files.ielts} multiple={false}
+              onAdd={(l) => addFiles("ielts", l, false)} onRemove={(i) => removeFile("ielts", i)} />
           )}
           <Chips label="مستواك في الإنجليزية" options={ENGLISH} value={f.english} onChange={(v) => set("english", v)} />
         </Section>
 
         <Section title="الوثائق">
-          <p className="-mt-1 text-xs text-neutral-500">ما تبعثش الوثائق هنا. قلنا برك واش راه واجد، ونطلبوهم منك على الواتساب.</p>
+          <p className="-mt-1 text-xs text-neutral-500">
+            إذا الوثيقة واجدة عندك، ارفعها هنا (PDF ولا صورة، 10 ميغا كحد أقصى). إذا ماشي واجدة، قلنا برك وين راهي.
+          </p>
           {DOCS.map((d) => (
-            <div key={d.key}>
-              <div className="mb-1.5 text-sm font-semibold text-neutral-800">{d.label}</div>
+            <div key={d.key} className="space-y-2 border-t border-neutral-100 pt-3 first-of-type:border-0 first-of-type:pt-0">
+              <div className="text-sm font-semibold text-neutral-800">{d.label}</div>
               <div className="flex flex-wrap gap-2">
                 {DOC_STATUS.map((s) => (
                   <Chip key={s} active={f.docs[d.key] === s} onClick={() => setDoc(d.key, s)}>{s}</Chip>
                 ))}
               </div>
+              <FilePick files={files[d.key]} multiple={d.multiple}
+                onAdd={(l) => addFiles(d.key, l, d.multiple)} onRemove={(i) => removeFile(d.key, i)} />
             </div>
           ))}
+          {fileError && <p className="text-xs font-semibold text-red-700">{fileError}</p>}
         </Section>
 
         <Section title="حاجة أخرى؟">
@@ -253,7 +333,7 @@ export default function StudentFormPage() {
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 py-3.5 text-base font-bold text-white shadow-lg shadow-brand-700/20 hover:bg-brand-800 disabled:opacity-60"
         >
           {state === "sending" && <Loader2 className="size-5 animate-spin" />}
-          إرسال
+          {state === "sending" && progress ? progress : fileCount ? `إرسال (${fileCount} ملف)` : "إرسال"}
         </button>
         <p className="flex items-center justify-center gap-1.5 text-xs text-neutral-500">
           <ShieldCheck className="size-4" /> معلوماتك تبقى عند فريق Algeria2Malaysia برك.
@@ -328,5 +408,36 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
     >
       {children}
     </button>
+  );
+}
+
+function FilePick({ label, files, multiple, onAdd, onRemove }: {
+  label?: string; files: File[]; multiple: boolean; onAdd: (l: FileList | null) => void; onRemove: (i: number) => void;
+}) {
+  return (
+    <div>
+      {label && <div className="mb-1.5 text-sm font-semibold text-neutral-800">{label}</div>}
+      {files.length > 0 && (
+        <ul className="mb-2 space-y-1">
+          {files.map((file, i) => (
+            <li key={`${file.name}-${i}`} className="flex items-center gap-2 rounded-lg bg-brand-50 px-3 py-1.5 text-xs text-brand-900">
+              <Paperclip className="size-3.5 shrink-0" />
+              <span className="min-w-0 flex-1 truncate" dir="auto">{file.name}</span>
+              <span className="shrink-0 tabular-nums text-brand-700">{(file.size / 1024 / 1024).toFixed(1)} MB</span>
+              <button type="button" onClick={() => onRemove(i)} className="rounded p-0.5 hover:bg-brand-100" aria-label={`نحّي ${file.name}`}>
+                <X className="size-3.5" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(multiple || files.length === 0) && (
+        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-dashed border-brand-400 px-3.5 py-1.5 text-sm font-semibold text-brand-800 hover:bg-brand-50">
+          <Paperclip className="size-4" /> {files.length ? "زيد ملف" : "ارفع الملف"}
+          <input type="file" accept={ACCEPT} multiple={multiple} className="sr-only"
+            onChange={(e) => { onAdd(e.target.files); e.target.value = ""; }} />
+        </label>
+      )}
+    </div>
   );
 }
