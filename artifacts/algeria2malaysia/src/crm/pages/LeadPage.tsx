@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { INTAKE_LABEL } from "../../../api/_lib/leadMerge";
 import DocumentsCard from "../components/DocumentsCard";
 import { Link, useLocation } from "wouter";
-import { ArrowRight, Phone, Sparkles, Trash2 } from "lucide-react";
+import { ArrowRight, FileDown, Phone, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   useActivities, useAddActivity, useCommissions, useDeleteLead, useLead, usePartners, useUpdateLead,
@@ -124,6 +124,9 @@ function LeadView({ lead }: { lead: Lead }) {
           {lead.phone && (
             <LinkBtn href={`tel:+${lead.phone}`}><Phone className="size-4" /> اتصال</LinkBtn>
           )}
+          <Link href={`/leads/${lead.id}/report`} className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-white px-3 py-2 text-sm font-semibold text-neutral-800 ring-1 ring-neutral-200 hover:bg-neutral-50">
+            <FileDown className="size-4" /> تقرير PDF
+          </Link>
           <Btn variant="danger" onClick={() => setConfirmDelete(true)} aria-label="حذف العميل"><Trash2 className="size-4" /></Btn>
         </div>
       </Card>

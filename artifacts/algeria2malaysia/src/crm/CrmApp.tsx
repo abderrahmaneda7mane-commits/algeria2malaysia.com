@@ -18,6 +18,7 @@ import PartnersPage from "./pages/PartnersPage";
 import PartnerPage from "./pages/PartnerPage";
 import CommissionsPage from "./pages/CommissionsPage";
 import WhatsAppConnectPage from "./pages/WhatsAppConnectPage";
+import { LeadReportPage, PipelineReportPage } from "./pages/ReportPages";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30_000, refetchOnWindowFocus: true, retry: 1 } },
@@ -107,7 +108,7 @@ function Shell({ email }: { email: string }) {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-neutral-200 bg-white/95 backdrop-blur">
+      <header className="sticky top-0 z-30 print:hidden border-b border-neutral-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
           <Link href="/" className="flex items-center gap-2 font-extrabold text-brand-800">
             <span className="grid size-8 place-items-center rounded-lg bg-brand-700 text-xs text-white">A2M</span>
@@ -131,12 +132,14 @@ function Shell({ email }: { email: string }) {
         </nav>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 py-6">
+      <main className="mx-auto max-w-7xl px-4 py-6 print:max-w-none print:p-0">
         <Switch>
           <Route path="/" component={DashboardPage} />
           <Route path="/pipeline" component={PipelinePage} />
           <Route path="/leads" component={LeadsPage} />
+          <Route path="/leads/:id/report">{(params) => <LeadReportPage id={params.id} />}</Route>
           <Route path="/leads/:id">{(params) => <LeadPage id={params.id} />}</Route>
+          <Route path="/report" component={PipelineReportPage} />
           <Route path="/partners" component={PartnersPage} />
           <Route path="/partners/:id">{(params) => <PartnerPage id={params.id} />}</Route>
           <Route path="/commissions" component={CommissionsPage} />

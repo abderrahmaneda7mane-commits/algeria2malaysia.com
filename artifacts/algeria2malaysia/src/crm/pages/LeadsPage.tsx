@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { Download, Search } from "lucide-react";
 import { useLeads } from "../lib/api";
 import { formatPhone } from "../lib/phone";
@@ -49,6 +49,9 @@ export default function LeadsPage() {
         <Btn onClick={() => exportCsv(rows)} disabled={rows.length === 0}>
           <Download className="size-4" /> تصدير Excel
         </Btn>
+        <Link href="/report" className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand-700 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-800">
+          <Download className="size-4" /> تقرير PDF
+        </Link>
       </div>
 
       <Card className="grid grid-cols-2 gap-2 p-3 md:grid-cols-5">

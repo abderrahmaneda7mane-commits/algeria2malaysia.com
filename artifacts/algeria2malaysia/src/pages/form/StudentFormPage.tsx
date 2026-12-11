@@ -4,6 +4,7 @@ import { CheckCircle2, Loader2, MessageCircle, Paperclip, ShieldCheck, X } from 
 import { useSEO } from "@/hooks/useSEO";
 import { setNavForceScrolled } from "@/hooks/useNavigate";
 import { supabase } from "@/lib/supabase";
+import { GuideToggle, UploadRules } from "./UploadGuide";
 import { DOC_BUCKET, DOC_MIME, MAX_DOC_BYTES, type DocKind } from "../../../api/_lib/docs";
 
 /**
@@ -273,19 +274,26 @@ export default function StudentFormPage() {
         <Section title="شهادة IELTS">
           <Chips label="عندك شهادة IELTS؟" options={IELTS} value={f.ielts} onChange={(v) => set("ielts", v)} />
           {f.ielts === "نعم عندي" && (
-            <FilePick label="ارفع شهادة IELTS (اختياري)" files={files.ielts} multiple={false}
-              onAdd={(l) => addFiles("ielts", l, false)} onRemove={(i) => removeFile("ielts", i)} />
+            <div className="space-y-2">
+              <FilePick label="ارفع شهادة IELTS (اختياري)" files={files.ielts} multiple={false}
+                onAdd={(l) => addFiles("ielts", l, false)} onRemove={(i) => removeFile("ielts", i)} />
+              <GuideToggle kind="ielts" />
+            </div>
           )}
           <Chips label="مستواك في الإنجليزية" options={ENGLISH} value={f.english} onChange={(v) => set("english", v)} />
         </Section>
 
         <Section title="الوثائق">
           <p className="-mt-1 text-xs text-neutral-500">
-            إذا الوثيقة واجدة عندك، ارفعها هنا (PDF ولا صورة، 10 ميغا كحد أقصى). إذا ماشي واجدة، قلنا برك وين راهي.
+            إذا الوثيقة واجدة عندك، ارفعها هنا. إذا ماشي واجدة، قلنا برك وين راهي.
           </p>
+          <UploadRules />
           {DOCS.map((d) => (
             <div key={d.key} className="space-y-2 border-t border-neutral-100 pt-3 first-of-type:border-0 first-of-type:pt-0">
-              <div className="text-sm font-semibold text-neutral-800">{d.label}</div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-sm font-semibold text-neutral-800">{d.label}</div>
+                <GuideToggle kind={d.key} />
+              </div>
               <div className="flex flex-wrap gap-2">
                 {DOC_STATUS.map((s) => (
                   <Chip key={s} active={f.docs[d.key] === s} onClick={() => setDoc(d.key, s)}>{s}</Chip>

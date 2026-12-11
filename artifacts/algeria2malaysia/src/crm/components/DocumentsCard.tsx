@@ -9,9 +9,9 @@ import { Card, shortDateTime } from "./ui";
  * They live in a private bucket; api/lead-documents.ts checks the team login and returns 1-hour links.
  */
 
-interface Doc { kind: DocKind; name: string; at: number | null; size: number | null; url: string | null }
+export interface Doc { kind: DocKind; name: string; at: number | null; size: number | null; url: string | null }
 
-async function fetchDocs(phone: string): Promise<Doc[]> {
+export async function fetchDocs(phone: string): Promise<Doc[]> {
   if (!supabase) return [];
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
