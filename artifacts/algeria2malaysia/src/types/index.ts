@@ -6,7 +6,7 @@ export type Page =
   | "search" | "compare" | "consultation"
   | "stratford-institute" | "bigben-institute" | "erican-institute"
   | "sheffield-institute" | "bright-institute" | "cambright-institute"
-  | "institutes" | "blog" | "apu-brochure";
+  | "institutes" | "blog" | "apu-brochure" | "student-form";
 
 export interface PageState {
   type?: "institute" | "university";

@@ -7,6 +7,7 @@ import type { AdVideo, Lead, Source } from "../lib/types";
 import { SOURCE_LABEL, VIDEO_LABEL } from "../lib/types";
 import { Card, ErrorBox, GradeBadge, Spinner, StageBadge, addDaysISO, displayName, todayISO } from "../components/ui";
 import { FollowUp, WhatsAppIcon } from "../components/LeadCard";
+import ImportLeadsCard from "../components/ImportLeadsCard";
 
 type Range = "7" | "30" | "all";
 const CLOSED = new Set(["lost", "arrived"]);
@@ -66,6 +67,8 @@ export default function DashboardPage() {
           ))}
         </div>
       </div>
+
+      <ImportLeadsCard />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="عملاء جدد اليوم" value={view.today} />

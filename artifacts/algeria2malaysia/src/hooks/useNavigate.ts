@@ -5,7 +5,7 @@ export type Page =
   | "search" | "compare" | "consultation"
   | "stratford-institute" | "bigben-institute" | "erican-institute"
   | "sheffield-institute" | "bright-institute" | "cambright-institute"
-  | "institutes" | "blog" | "apu-brochure";
+  | "institutes" | "blog" | "apu-brochure" | "student-form";
 
 export interface PageState {
   type?: "institute" | "university";
@@ -27,6 +27,7 @@ export const PAGE_TO_URL: Record<Page, string> = {
   upm:                   "/study-upm-malaysia",
   apu:                   "/study-apu-malaysia",
   "apu-brochure":        "/apu",
+  "student-form":        "/form",
   taylors:               "/study-taylors-malaysia",
   mmu:                   "/study-mmu-malaysia",
   unikl:                 "/study-unikl-malaysia",
