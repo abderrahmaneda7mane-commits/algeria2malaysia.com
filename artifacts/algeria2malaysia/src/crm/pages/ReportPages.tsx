@@ -9,7 +9,7 @@ import { useActivities, useLead, useLeads, usePartners } from "../lib/api";
 import { formatPhone } from "../lib/phone";
 import type { Grade, Lead, Stage } from "../lib/types";
 import {
-  BUDGET_LABEL, GRADE_LABEL, LEVEL_LABEL, PROGRAM_TYPE_LABEL, SOURCE_LABEL, STAGES, STAGE_LABEL, WHO_LABEL, YESNO_LABEL,
+  BUDGET_LABEL, GRADE_LABEL, LEVEL_LABEL, PROGRAM_TYPE_LABEL, STAGES, STAGE_LABEL, WHO_LABEL, YESNO_LABEL, sourceKey, sourceLabel,
 } from "../lib/types";
 import { Btn, ErrorBox, Spinner, displayName, shortDate, shortDateTime } from "../components/ui";
 
@@ -77,7 +77,7 @@ function LeadReport({ lead }: { lead: Lead }) {
       badges={[
         lead.grade ? GRADE_LABEL[lead.grade] : "غير مصنّف",
         STAGE_LABEL[lead.stage],
-        SOURCE_LABEL[lead.source],
+        sourceLabel(sourceKey(lead)),
       ]}
       back={`/leads/${lead.id}`}
     >
@@ -194,7 +194,7 @@ export function PipelineReportPage() {
   };
   const byGrade = count((l) => l.grade);
   const byStage = count((l) => l.stage);
-  const bySource = count((l) => l.source);
+  const bySource = count(sourceKey);
   const byType = count((l) => l.program_type);
   const hot = all.filter((l) => l.grade === "A" && l.stage !== "lost");
   const pct = (n: number) => (all.length ? `${Math.round((n / all.length) * 100)}%` : "0%");
@@ -213,7 +213,7 @@ export function PipelineReportPage() {
           <Bars rows={STAGES.map((s) => [s.label, byStage.get(s.id as Stage) ?? 0])} total={all.length} />
         </Section>
         <Section title="حسب المصدر والنوع">
-          <Bars rows={[...bySource.entries()].map(([k, n]) => [SOURCE_LABEL[k as keyof typeof SOURCE_LABEL] ?? k, n])} total={all.length} />
+          <Bars rows={[...bySource.entries()].map(([k, n]) => [sourceLabel(k), n])} total={all.length} />
           <div className="mt-3" />
           <Bars rows={[...byType.entries()].map(([k, n]) => [PROGRAM_TYPE_LABEL[k as keyof typeof PROGRAM_TYPE_LABEL] ?? k, n])} total={all.length} />
         </Section>

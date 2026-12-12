@@ -31,6 +31,7 @@ const LEVELS = [
 const DURATIONS = ["شهر واحد", "3 أشهر", "6 أشهر", "سنة", "بكالوريوس 3 سنوات", "ماستر سنة إلى سنتين", "ما عرفتش بعد"];
 const DOC_STATUS = ["جاهز", "قيد التحضير", "ما عنديش"] as const;
 const IELTS = ["نعم عندي", "لا", "راني نحضّر"];
+const CHANNELS = ["Instagram", "TikTok", "Facebook", "صديق", "أخرى"];
 const ENGLISH = ["مبتدئ", "A2", "B1", "B2", "C1", "ما نعرفش"];
 const DOCS = [
   { key: "passport", label: "جواز السفر", multiple: false, icon: BookOpen },
@@ -82,6 +83,7 @@ interface FormState {
   ielts: string;
   english: string;
   notes: string;
+  channel: string;
   docs: Record<DocKey, string>;
   website: string; // honeypot, stays empty for humans
 }
@@ -102,6 +104,7 @@ function initial(): FormState {
     ielts: "",
     english: "",
     notes: "",
+    channel: q.get("src") ?? "",
     docs: { passport: "", photo: "", certificates: "", transcripts: "" },
     website: "",
   };
@@ -133,6 +136,7 @@ export default function StudentFormPage() {
   }, []);
 
   const [f, setF] = useState<FormState>(initial);
+  const [cameFrom] = useState(f.channel); // known from the link (?src=instagram): no need to ask
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [touched, setTouched] = useState(false);
   const [files, setFiles] = useState<Files>(NO_FILES);
@@ -195,7 +199,7 @@ export default function StudentFormPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           full_name: f.full_name, phone: f.phone, wilaya: f.wilaya, program: f.program, level,
-          duration: f.duration, start: f.start, goal: f.goal, budget: f.budget, ielts: ieltsText(f), notes: f.notes,
+          duration: f.duration, start: f.start, goal: f.goal, budget: f.budget, ielts: ieltsText(f), notes: f.notes, channel: f.channel,
           ...f.docs, documents, website: f.website,
         }),
       });
@@ -297,6 +301,7 @@ export default function StudentFormPage() {
         </Section>
 
         <Section title="حاجة أخرى؟">
+          {!cameFrom && <Chips label="وين لقيتنا؟" options={CHANNELS} value={f.channel} onChange={(v) => set("channel", v)} />}
           <textarea
             value={f.notes}
             onChange={(e) => set("notes", e.target.value)}

@@ -5,6 +5,7 @@ import { WHATSAPP_NUMBER } from "@/data/institutes";
  *  - https://algeria2malaysia.com/wa/KARIM         → remembers KARIM, opens WhatsApp with "APU KARIM"
  *    (the old /r/KARIM works the same; the click itself is counted by the script in index.html)
  *  - https://algeria2malaysia.com/wa/KARIM?to=site → remembers KARIM, opens the website
+ *  - https://algeria2malaysia.com/wa/instagram     → social channel, not a partner: handled fully in index.html
  *  - any page with ?ref=KARIM                       → remembers KARIM
  * The code is kept 90 days and sent with the website forms (first partner wins in the CRM).
  */
@@ -60,9 +61,11 @@ export function handleReferral(): boolean {
   if (!m) return false;
 
   const code = clean(decodeURIComponent(m[1]));
+  const redirecting = (window as { __a2mRedirecting?: boolean }).__a2mRedirecting;
+  if (redirecting && /^(INSTAGRAM|FACEBOOK|TIKTOK|SNAPCHAT|YOUTUBE)$/.test(code)) return true;
   remember(code);
   // index.html already counted the click and is opening WhatsApp
-  if ((window as { __a2mRedirecting?: boolean }).__a2mRedirecting) return true;
+  if (redirecting) return true;
   if (params.get("to") === "site") {
     window.location.replace("/");
   } else {

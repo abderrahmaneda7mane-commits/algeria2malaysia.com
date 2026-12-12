@@ -3,8 +3,8 @@ import { Link } from "wouter";
 import { Flame, PhoneCall } from "lucide-react";
 import { useLeads } from "../lib/api";
 import { waLink } from "../lib/phone";
-import type { AdVideo, Lead, Source } from "../lib/types";
-import { SOURCE_LABEL, VIDEO_LABEL } from "../lib/types";
+import type { AdVideo, Lead } from "../lib/types";
+import { SOURCE_FILTER_LABEL, VIDEO_LABEL, sourceKey, sourceLabel } from "../lib/types";
 import { Card, ErrorBox, GradeBadge, Spinner, StageBadge, addDaysISO, displayName, todayISO } from "../components/ui";
 import { FollowUp, WhatsAppIcon } from "../components/LeadCard";
 import ImportLeadsCard from "../components/ImportLeadsCard";
@@ -42,7 +42,7 @@ export default function DashboardPage() {
       due,
       hot,
       byVideo: breakdown(inRange, (l) => l.ad_video, [...(Object.keys(VIDEO_LABEL) as AdVideo[])], (k) => (k ? VIDEO_LABEL[k as AdVideo] : "غير معروف")),
-      bySource: breakdown(inRange, (l) => l.source, Object.keys(SOURCE_LABEL) as Source[], (k) => SOURCE_LABEL[k as Source] ?? k ?? "—"),
+      bySource: breakdown(inRange, sourceKey, Object.keys(SOURCE_FILTER_LABEL), (k) => (k ? sourceLabel(k) : "—")),
     };
   }, [leads, range]);
 

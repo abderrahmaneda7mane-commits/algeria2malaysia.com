@@ -1,3 +1,5 @@
+import { leadChannel } from "../../../api/_lib/leadMerge";
+
 export type Grade = "A" | "B" | "C";
 export type Stage = "new" | "contacted" | "file" | "deposit" | "visa" | "arrived" | "lost";
 export type Source =
@@ -143,6 +145,16 @@ export const SOURCE_LABEL: Record<Source, string> = {
   referral: "توصية",
   other: "أخرى",
 };
+
+/** What the team sees as "source": the social network when we know it, else the lead's source. */
+export function sourceKey(lead: Pick<Lead, "source" | "details">): string {
+  return leadChannel(lead.details) ?? lead.source;
+}
+export const CHANNEL_LABEL: Record<string, string> = {
+  Instagram: "إنستغرام", TikTok: "تيك توك", Facebook: "فيسبوك", Snapchat: "سناب شات", YouTube: "يوتيوب",
+};
+export const SOURCE_FILTER_LABEL: Record<string, string> = { ...CHANNEL_LABEL, ...SOURCE_LABEL };
+export const sourceLabel = (key: string) => SOURCE_FILTER_LABEL[key] ?? key;
 
 export const VIDEO_LABEL: Record<AdVideo, string> = {
   cyber: "Cyber",

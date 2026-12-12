@@ -3,9 +3,10 @@ import { Link, useLocation } from "wouter";
 import { Download, Search } from "lucide-react";
 import { useLeads } from "../lib/api";
 import { formatPhone } from "../lib/phone";
-import type { AdVideo, Grade, Lead, Source, Stage } from "../lib/types";
+import type { AdVideo, Grade, Lead, Stage } from "../lib/types";
 import {
-  BUDGET_LABEL, GRADE_LABEL, LEVEL_LABEL, SOURCE_LABEL, STAGE_LABEL, VIDEO_LABEL, WHO_LABEL, YESNO_LABEL,
+  BUDGET_LABEL, GRADE_LABEL, LEVEL_LABEL, SOURCE_FILTER_LABEL, STAGE_LABEL, VIDEO_LABEL, WHO_LABEL, YESNO_LABEL,
+  sourceKey, sourceLabel,
 } from "../lib/types";
 import { Btn, Card, ErrorBox, GradeBadge, SelectInput, Spinner, StageBadge, TextInput, displayName, optionsOf, shortDate } from "../components/ui";
 import { FollowUp } from "../components/LeadCard";
@@ -17,7 +18,7 @@ export default function LeadsPage() {
   const [grade, setGrade] = useState<Grade | null>(null);
   const [stage, setStage] = useState<Stage | null>(null);
   const [video, setVideo] = useState<AdVideo | null>(null);
-  const [source, setSource] = useState<Source | null>(null);
+  const [source, setSource] = useState<string | null>(null);
 
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -27,7 +28,7 @@ export default function LeadsPage() {
       if (grade && l.grade !== grade) return false;
       if (stage && l.stage !== stage) return false;
       if (video && l.ad_video !== video) return false;
-      if (source && l.source !== source) return false;
+      if (source && sourceKey(l) !== source) return false;
       if (!needle) return true;
       return (
         (l.full_name ?? "").toLowerCase().includes(needle) ||
@@ -62,7 +63,7 @@ export default function LeadsPage() {
         <SelectInput value={grade} onChange={setGrade} options={optionsOf(GRADE_LABEL)} placeholder="كل التصنيفات" />
         <SelectInput value={stage} onChange={setStage} options={optionsOf(STAGE_LABEL)} placeholder="كل المراحل" />
         <SelectInput value={video} onChange={setVideo} options={optionsOf(VIDEO_LABEL)} placeholder="كل الفيديوهات" />
-        <SelectInput value={source} onChange={setSource} options={optionsOf(SOURCE_LABEL)} placeholder="كل المصادر" />
+        <SelectInput value={source} onChange={setSource} options={optionsOf(SOURCE_FILTER_LABEL)} placeholder="كل المصادر" />
       </Card>
 
       <Card className="overflow-hidden">
@@ -93,7 +94,7 @@ export default function LeadsPage() {
                   <td className="px-3 py-2.5 text-xs">{l.program || "—"}</td>
                   <td className="px-3 py-2.5 text-xs">
                     {l.ad_video ? VIDEO_LABEL[l.ad_video] : "—"}
-                    <div className="text-neutral-400">{SOURCE_LABEL[l.source]}</div>
+                    <div className="text-neutral-400">{sourceLabel(sourceKey(l))}</div>
                   </td>
                   <td className="px-3 py-2.5 text-xs">{l.wilaya || "—"}</td>
                   <td className="px-3 py-2.5"><FollowUp date={l.next_follow_up} /></td>
@@ -130,7 +131,7 @@ function exportCsv(rows: Lead[]) {
     ["الجامعة", (l) => l.university ?? ""],
     ["الولاية", (l) => l.wilaya ?? ""],
     ["الفيديو", (l) => (l.ad_video ? VIDEO_LABEL[l.ad_video] : "")],
-    ["المصدر", (l) => SOURCE_LABEL[l.source]],
+    ["المصدر", (l) => sourceLabel(sourceKey(l))],
     ["وقت الاتصال", (l) => l.best_call_time ?? ""],
     ["المتابعة القادمة", (l) => l.next_follow_up ?? ""],
     ["تاريخ الدخول", (l) => l.created_at.slice(0, 10)],

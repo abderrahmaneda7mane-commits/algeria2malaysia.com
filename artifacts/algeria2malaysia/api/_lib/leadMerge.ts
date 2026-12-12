@@ -39,6 +39,8 @@ export interface Intake {
   transcripts?: string;
   ielts?: string;
   notes?: string;
+  /** Where they found us: "Instagram", "TikTok"… (see channelOf) */
+  channel?: string;
   extra?: Record<string, string>;
 }
 
@@ -59,6 +61,7 @@ export const INTAKE_LABEL: Record<Exclude<keyof Intake, "extra">, string> = {
   transcripts: "كشف النقاط",
   ielts: "IELTS",
   notes: "ملاحظات",
+  channel: "جا من",
 };
 
 /** The lead columns this module may fill. */
@@ -96,6 +99,31 @@ export const LEAD_FIELD_LABEL: Record<Fillable | "grade" | "program_type", strin
   grade: "الدرجة",
   program_type: "النوع",
 };
+
+/* ── Social channel ────────────────────────────────────────── */
+
+/**
+ * Links algeria2malaysia.com/wa/instagram (facebook, tiktok…) open WhatsApp with
+ * "جيت من Instagram…": the same words are recognised here, in the WhatsApp file and in the form.
+ */
+const CHANNELS: [string, RegExp][] = [
+  ["Instagram", /instagram|\binsta\b|\big\b|انستغرام|إنستغرام|انستقرام|إنستقرام|انستا|إنستا/i],
+  ["TikTok", /tik\s?tok|تيك\s?توك/i],
+  ["Facebook", /facebook|\bfb\b|فيسبوك|فايسبوك|فيس\s?بوك/i],
+  ["Snapchat", /snap\s?chat|سناب/i],
+  ["YouTube", /you\s?tube|يوتيوب|يوتوب/i],
+];
+
+export function channelOf(text: unknown): string | null {
+  const s = typeof text === "string" ? text : "";
+  return CHANNELS.find(([, re]) => re.test(s))?.[0] ?? null;
+}
+
+/** The channel of a saved lead: first WhatsApp message, then the WhatsApp file, then the form. */
+export function leadChannel(details: Record<string, unknown> | null | undefined): string | null {
+  const at = (k: string) => (details?.[k] ?? {}) as Record<string, unknown>;
+  return channelOf(at("whatsapp").first_message) ?? channelOf(at("whatsapp_ai").channel) ?? channelOf(at("student_form").channel);
+}
 
 /* ── Normalising ─────────────────────────────────────────────── */
 
@@ -206,7 +234,7 @@ export function rawOf(i: Intake): Record<string, string> {
   for (const [k, v] of Object.entries(i)) {
     if (k === "extra" || k === "phone") continue;
     const c = clean(v);
-    if (c) out[k] = c;
+    if (c) out[k] = k === "channel" ? channelOf(c) ?? c : c;
   }
   for (const [k, v] of Object.entries(i.extra ?? {})) {
     const c = clean(v);
@@ -367,6 +395,7 @@ export function parseCsv(text: string): string[][] {
 export function fieldOfHeader(h: string): Exclude<keyof Intake, "extra"> | null {
   const s = h.trim().toLowerCase();
   if (/whatsapp|wa id|phone|هاتف|رقم/.test(s)) return "phone";
+  if (/المصدر|سمعت|منصة|source|platform/.test(s)) return "channel";
   if (/الاسم|name|nom/.test(s)) return "full_name";
   if (/email|ايميل|إيميل|البريد/.test(s)) return "email";
   if (/ولاية|wilaya|city|المدينة/.test(s)) return "wilaya";

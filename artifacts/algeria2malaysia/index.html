@@ -12,6 +12,12 @@
         window.__a2mRedirecting = true;
         var code = decodeURIComponent(m[1]).toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 24);
         var toSite = /[?&]to=site(&|$)/.test(location.search);
+        // Social links (/wa/instagram…) are channels, not partners: normal greeting, no partner code
+        var channel = { INSTAGRAM: "Instagram", FACEBOOK: "Facebook", TIKTOK: "TikTok", SNAPCHAT: "Snapchat", YOUTUBE: "YouTube" }[code];
+        if (channel) {
+          location.replace("https://wa.me/601112200603?text=" + encodeURIComponent("السلام عليكم، جيت من " + channel + " وحاب نستفسر على الدراسة في ماليزيا"));
+          return;
+        }
         var dest = toSite ? "/" : "https://wa.me/601112200603?text=" + encodeURIComponent("APU " + code);
         var vid = "";
         try {

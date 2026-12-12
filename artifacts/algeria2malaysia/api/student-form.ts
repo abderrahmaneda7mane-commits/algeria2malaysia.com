@@ -17,7 +17,7 @@ import { DOC_LABEL, MAX_DOCS_PER_FORM, isDocKind, type DocKind } from "./_lib/do
 
 const FIELDS = [
   "full_name", "wilaya", "program", "level", "duration", "start", "goal", "budget",
-  "passport", "photo", "certificates", "transcripts", "ielts", "notes",
+  "passport", "photo", "certificates", "transcripts", "ielts", "notes", "channel",
 ] as const;
 
 const LEAD_COLS =

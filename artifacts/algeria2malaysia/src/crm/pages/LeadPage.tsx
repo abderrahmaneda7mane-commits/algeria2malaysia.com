@@ -10,7 +10,7 @@ import {
 import { matchPartner, parseLeadSummary } from "../lib/parseLeadSummary";
 import { formatPhone, normalizePhone, waLink } from "../lib/phone";
 import type { ActivityKind, Lead, LeadInput, Stage } from "../lib/types";
-import { ACTIVITY_LABEL, COMMISSION_STATUS_LABEL, SOURCE_LABEL, STAGE_LABEL, euro } from "../lib/types";
+import { ACTIVITY_LABEL, COMMISSION_STATUS_LABEL, SOURCE_LABEL, STAGE_LABEL, euro, sourceKey, sourceLabel } from "../lib/types";
 import LeadFields from "../components/LeadFields";
 import { WhatsAppIcon } from "../components/LeadCard";
 import {
@@ -112,7 +112,7 @@ function LeadView({ lead }: { lead: Lead }) {
           </div>
           <div className="mt-1 text-xs text-neutral-500">
             <span dir="ltr" className="tabular-nums">{formatPhone(lead.phone)}</span>
-            {" · "}{SOURCE_LABEL[lead.source]}{" · "}دخل {timeAgo(lead.created_at)} ({shortDate(lead.created_at)})
+            {" · "}{sourceLabel(sourceKey(lead))}{" · "}دخل {timeAgo(lead.created_at)} ({shortDate(lead.created_at)})
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
