@@ -4,6 +4,7 @@ import DocumentsCard from "../components/DocumentsCard";
 import { Link, useLocation } from "wouter";
 import { ArrowRight, FileDown, Phone, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import {
   useActivities, useAddActivity, useCommissions, useDeleteLead, useLead, usePartners, useUpdateLead,
 } from "../lib/api";
@@ -12,6 +13,9 @@ import { formatPhone, normalizePhone, waLink } from "../lib/phone";
 import type { ActivityKind, Lead, LeadInput, Stage } from "../lib/types";
 import { ACTIVITY_LABEL, COMMISSION_STATUS_LABEL, SOURCE_LABEL, STAGE_LABEL, euro, sourceKey, sourceLabel } from "../lib/types";
 import LeadFields from "../components/LeadFields";
+import { motion } from "framer-motion";
+import { leadTriage } from "../lib/priority";
+import { GRADE_THEME, ScoreRing, ease } from "../components/Priority";
 import { WhatsAppIcon } from "../components/LeadCard";
 import {
   Btn, Card, ErrorBox, GradeBadge, LinkBtn, Modal, Spinner, StageBadge, TextArea,
@@ -95,7 +99,8 @@ function LeadView({ lead }: { lead: Lead }) {
 
   const wa = waLink(lead.phone);
   const greeting = `السلام عليكم ${lead.full_name ?? ""}، معك فريق Algeria2Malaysia بخصوص الدراسة في APU 🎓`.replace(/\s+،/, "،");
-  const details = Object.entries(lead.details ?? {});
+  // details.triage is shown in its own panel at the top
+  const details = Object.entries(lead.details ?? {}).filter(([k]) => k !== "triage");
 
   return (
     <div className="space-y-4">
@@ -130,6 +135,8 @@ function LeadView({ lead }: { lead: Lead }) {
           <Btn variant="danger" onClick={() => setConfirmDelete(true)} aria-label="حذف العميل"><Trash2 className="size-4" /></Btn>
         </div>
       </Card>
+
+      <TriagePanel lead={lead} />
 
       <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
         <div className="space-y-4">
@@ -308,6 +315,47 @@ function Timeline({ leadId }: { leadId: string }) {
         </ol>
       </div>
     </Card>
+  );
+}
+
+/* ── "What does this customer want?" — first thing the team reads ── */
+
+function TriagePanel({ lead }: { lead: Lead }) {
+  const t = leadTriage(lead);
+  const theme = GRADE_THEME[t.grade ?? "none"];
+  if (!t.summary && !t.reason && !t.next) return null;
+  return (
+    <motion.section
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0, transition: { duration: 0.45, ease } }}
+      className={cn("relative overflow-hidden rounded-2xl border border-neutral-200 p-4 sm:p-5", theme.soft)}
+    >
+      <div className="flex items-start gap-4">
+        <ScoreRing grade={t.grade} score={t.score} size={64} />
+        <div className="min-w-0 flex-1 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className={cn("text-sm font-extrabold", theme.text)}>{theme.label}</h2>
+            <span className="rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-bold tabular-nums text-neutral-600">الأولوية {t.score}/100</span>
+            {t.fromFile && <span className="text-[11px] text-neutral-500">تصنيف من ملف الاستيراد</span>}
+          </div>
+          {t.summary && <p className="text-[15px] font-semibold leading-relaxed text-neutral-900" dir="auto">{t.summary}</p>}
+          <div className="grid gap-2 sm:grid-cols-2">
+            {t.reason && (
+              <div className="rounded-xl bg-white/80 px-3 py-2 text-xs text-neutral-700">
+                <div className="mb-0.5 flex items-center gap-1 font-bold text-neutral-500"><Sparkles className="size-3.5" /> علاش هذا التصنيف</div>
+                {t.reason}
+              </div>
+            )}
+            {t.next && (
+              <div className="rounded-xl bg-white px-3 py-2 text-xs font-semibold text-neutral-900 ring-1 ring-neutral-200">
+                <div className="mb-0.5 font-bold text-neutral-500">الخطوة التالية</div>
+                {t.next}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </motion.section>
   );
 }
 

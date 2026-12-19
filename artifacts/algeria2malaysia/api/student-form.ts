@@ -21,7 +21,7 @@ const FIELDS = [
 ] as const;
 
 const LEAD_COLS =
-  "id, phone, full_name, email, wilaya, program, level, passport, intake, grade, bot_summary, program_type, duration_months, university, details";
+  "id, phone, full_name, email, wilaya, program, level, passport, budget, intake, grade, bot_summary, program_type, duration_months, university, details, stage";
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "POST") return res.status(405).json({ ok: false });

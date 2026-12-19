@@ -133,7 +133,7 @@ export const STAGE_LABEL = Object.fromEntries(STAGES.map((s) => [s.id, s.label])
 
 export const GRADE_LABEL: Record<Grade, string> = {
   A: "A — جاد",
-  B: "B — لاحقاً",
+  B: "B — مهتم",
   C: "C — فضول",
 };
 

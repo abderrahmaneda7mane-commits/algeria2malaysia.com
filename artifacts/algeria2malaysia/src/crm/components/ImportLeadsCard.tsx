@@ -4,7 +4,7 @@ import { FileUp, CheckCircle2, RefreshCw, MinusCircle, UserPlus } from "lucide-r
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
-import { intakesFromCsv, planMerge, type Intake, type LeadRow, type MergePlan } from "../../../api/_lib/leadMerge";
+import { intakeKey, intakesFromCsv, planMerge, type Intake, type LeadRow, type MergePlan, triageOf } from "../../../api/_lib/leadMerge";
 import { formatPhone } from "../lib/phone";
 import { Btn, Card, GradeBadge } from "./ui";
 
@@ -20,24 +20,34 @@ type Row = { intake: Intake; plan: MergePlan };
 type Preview = { file: string; rows: Row[]; skipped: number };
 
 const LEAD_COLS =
-  "id, phone, full_name, email, wilaya, program, level, passport, intake, grade, bot_summary, program_type, duration_months, university, details";
+  "id, phone, full_name, email, wilaya, program, level, passport, budget, intake, grade, bot_summary, program_type, duration_months, university, details, stage";
 
 function db() {
   if (!supabase) throw new Error("Supabase غير مضبوط.");
   return supabase;
 }
 
-async function existingByPhone(phones: string[]): Promise<Map<string, LeadRow>> {
+/** Existing leads by phone, and by "@handle" (stored as the name) for chats without a number. */
+async function existingByKey(keys: string[]): Promise<Map<string, LeadRow>> {
   const out = new Map<string, LeadRow>();
-  for (let i = 0; i < phones.length; i += 100) {
-    const { data, error } = await db()
-      .from("leads")
-      .select(LEAD_COLS)
-      .in("phone", phones.slice(i, i + 100))
-      .order("created_at", { ascending: true });
-    if (error) throw new Error(error.message);
-    // Oldest first, so if there are already duplicates the newest one wins (same as the website forms)
-    for (const l of (data ?? []) as LeadRow[]) if (l.phone) out.set(l.phone, l);
+  const lookups: [string, string[]][] = [
+    ["phone", keys.filter((k) => !k.startsWith("@"))],
+    ["full_name", keys.filter((k) => k.startsWith("@"))],
+  ];
+  for (const [col, list] of lookups) {
+    for (let i = 0; i < list.length; i += 100) {
+      const { data, error } = await db()
+        .from("leads")
+        .select(LEAD_COLS)
+        .in(col, list.slice(i, i + 100))
+        .order("created_at", { ascending: true });
+      if (error) throw new Error(error.message);
+      // Oldest first, so if there are already duplicates the newest one wins (same as the website forms)
+      for (const l of (data ?? []) as LeadRow[]) {
+        const k = col === "phone" ? l.phone : l.full_name;
+        if (k) out.set(k, l);
+      }
+    }
   }
   return out;
 }
@@ -75,19 +85,19 @@ export default function ImportLeadsCard() {
       // Same phone in two files → keep the first one, completed by the next
       const byPhone = new Map<string, Intake>();
       for (const i of all) {
-        const prev = byPhone.get(i.phone);
-        if (!prev) byPhone.set(i.phone, i);
+        const prev = byPhone.get(intakeKey(i));
+        if (!prev) byPhone.set(intakeKey(i), i);
         else {
           const p = prev as unknown as Record<string, unknown>;
           for (const [k, v] of Object.entries(i)) if (v && !p[k]) p[k] = v;
         }
       }
       const intakes = [...byPhone.values()];
-      const existing = await existingByPhone(intakes.map((i) => i.phone));
+      const existing = await existingByKey(intakes.map(intakeKey));
       const now = new Date().toISOString();
-      const rows = intakes.map((intake) => ({ intake, plan: planMerge(existing.get(intake.phone) ?? null, intake, "whatsapp_ai", now) }));
-      const order = { insert: 0, update: 1, same: 2 } as const;
-      rows.sort((a, b) => order[a.plan.kind] - order[b.plan.kind] || (a.plan.grade ?? "Z").localeCompare(b.plan.grade ?? "Z"));
+      const rows = intakes.map((intake) => ({ intake, plan: planMerge(existing.get(intakeKey(intake)) ?? null, intake, "whatsapp_ai", now) }));
+      // Best customers first: grade, then priority
+      rows.sort((a, b) => (a.plan.grade ?? "Z").localeCompare(b.plan.grade ?? "Z") || triageOf(b.intake).score - triageOf(a.intake).score);
       setPreview({ file: list.map((f) => f.name).join("، "), rows, skipped });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : String(e));
@@ -104,11 +114,14 @@ export default function ImportLeadsCard() {
       const inserts = preview.rows.map((r) => r.plan).filter((p) => p.kind === "insert");
       for (let i = 0; i < inserts.length; i += 50) {
         const chunk = inserts.slice(i, i + 50);
-        const { data, error } = await db().from("leads").insert(chunk.map((p) => p.row)).select("id, phone");
+        const { data, error } = await db().from("leads").insert(chunk.map((p) => p.row)).select("id, phone, full_name");
         if (error) { failed += chunk.length; console.error(error); continue; }
         added += data?.length ?? 0;
-        const byPhone = new Map(chunk.map((p) => [p.phone, p.activity]));
-        const acts = (data ?? []).map((l) => ({ lead_id: l.id, kind: "system", body: byPhone.get(l.phone) ?? "أضيف من ملف واتساب (AI)", author: "import" }));
+        const byKey = new Map(chunk.map((p) => [p.phone, p.activity]));
+        const acts = (data ?? []).map((l) => ({
+          lead_id: l.id, kind: "system", author: "import",
+          body: byKey.get(l.phone ?? "") ?? byKey.get(l.full_name ?? "") ?? "أضيف من ملف واتساب (AI)",
+        }));
         if (acts.length) await db().from("lead_activities").insert(acts);
       }
 
@@ -157,9 +170,12 @@ export default function ImportLeadsCard() {
             <li key={plan.phone} className="flex items-start gap-3 px-4 py-2.5 text-sm">
               <GradeBadge grade={plan.grade} />
               <div className="min-w-0 flex-1">
-                <div className="font-semibold" dir="ltr" style={{ textAlign: "right" }}>{formatPhone(plan.phone)}</div>
-                <div className="truncate text-xs text-neutral-500">
-                  {[intake.program, intake.level, intake.duration].filter(Boolean).join(" · ") || "—"}
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold" dir="ltr">{plan.phone.startsWith("@") ? plan.phone : formatPhone(plan.phone)}</span>
+                  <span className="text-[11px] font-bold tabular-nums text-neutral-400">{triageOf(intake).score}/100</span>
+                </div>
+                <div className="line-clamp-2 text-xs text-neutral-600">
+                  {intake.summary || [intake.program, intake.level, intake.duration].filter(Boolean).join(" · ") || "—"}
                 </div>
                 {plan.kind === "update" && (
                   <div className="mt-0.5 text-xs text-amber-700">يتزاد: {plan.filled.join("، ")}</div>

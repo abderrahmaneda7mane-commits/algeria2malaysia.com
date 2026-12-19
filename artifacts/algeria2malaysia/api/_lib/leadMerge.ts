@@ -41,8 +41,35 @@ export interface Intake {
   notes?: string;
   /** Where they found us: "Instagram", "TikTok"… (see channelOf) */
   channel?: string;
+  /** Social account when the chat has no phone number (e.g. "moudjib_belkaid"). */
+  handle?: string;
+  /** Triage written in the file by a person or an AI: A/B/C, 0-100, one-line summary, why, next step. */
+  grade_set?: string;
+  priority?: string;
+  summary?: string;
+  reason?: string;
+  next_step?: string;
   extra?: Record<string, string>;
 }
+
+/** The phone, or "@handle" when there is only a social account. */
+export function intakeKey(i: Pick<Intake, "phone" | "handle">): string {
+  return i.phone || (i.handle ? `@${i.handle}` : "");
+}
+
+/** Stored in lead.details.triage. Shown first on every card. */
+export interface Triage {
+  grade: Grade;
+  score: number;
+  summary: string;
+  reason: string;
+  next: string;
+  /** "file" = written in the imported file (person / AI) · "auto" = computed by the CRM */
+  by: "file" | "auto";
+  at: string;
+}
+
+const TRIAGE_KEYS = new Set(["grade_set", "priority", "summary", "reason", "next_step"]);
 
 export const INTAKE_LABEL: Record<Exclude<keyof Intake, "extra">, string> = {
   phone: "الهاتف",
@@ -62,6 +89,12 @@ export const INTAKE_LABEL: Record<Exclude<keyof Intake, "extra">, string> = {
   ielts: "IELTS",
   notes: "ملاحظات",
   channel: "جا من",
+  handle: "الحساب",
+  grade_set: "التصنيف",
+  priority: "الأولوية",
+  summary: "الملخص",
+  reason: "سبب التصنيف",
+  next_step: "الخطوة التالية",
 };
 
 /** The lead columns this module may fill. */
@@ -74,6 +107,7 @@ export interface LeadRow {
   program: string | null;
   level: Level | null;
   passport: "yes" | "no" | null;
+  budget?: "ok" | "thinking" | "over" | null;
   intake: string | null;
   grade: Grade | null;
   bot_summary: string | null;
@@ -81,9 +115,11 @@ export interface LeadRow {
   duration_months: number | null;
   university: string | null;
   details: Record<string, unknown> | null;
+  /** Optional: when selected, a file grade may replace the grade of a lead nobody has worked yet. */
+  stage?: string | null;
 }
 
-type Fillable = "full_name" | "email" | "wilaya" | "program" | "level" | "passport" | "intake" | "bot_summary" | "duration_months" | "university";
+type Fillable = "full_name" | "email" | "wilaya" | "program" | "level" | "passport" | "budget" | "intake" | "bot_summary" | "duration_months" | "university";
 
 export const LEAD_FIELD_LABEL: Record<Fillable | "grade" | "program_type", string> = {
   full_name: "الاسم",
@@ -92,6 +128,7 @@ export const LEAD_FIELD_LABEL: Record<Fillable | "grade" | "program_type", strin
   program: "التخصص",
   level: "المستوى",
   passport: "جواز السفر",
+  budget: "الميزانية",
   intake: "تاريخ البدء",
   bot_summary: "الملخص",
   duration_months: "المدة",
@@ -196,20 +233,90 @@ export function programTypeOf(i: Intake): "university" | "institute" {
   return LANGUAGE.test(clean(i.goal)) ? "institute" : "university";
 }
 
+const OVER_BUDGET = /فوق|غير مناسب|ما تكفي|لا تكفي|ضعيف|غالي|over|too expensive|trop cher|pas les moyens/i;
+const THINKING = /نفكر|يفكر|يحتاج|تسهيلات|تقسيط|réfléchi|thinking|maybe/i;
+const BUDGET_OK = /مناسب|ok\b|d'accord|يكفي|موافق/i;
+const URGENT = /أسرع|اسرع|أقرب|اقرب|فورا|فوراً|asap|confirm|مؤكد|tôt possible|immédiat/i;
+const MINOR = /(أولى|اولى|الأولى|ثانية|الثانية|1|2)\s*(ثانوي|ثانوية)|متوسط|collège|cem\b/i;
+const FULL_SCHOLARSHIP = /منحة كاملة|full scholarship|bourse complète/i;
+
 /**
- * A — ready to move: documents in hand (2+), or a passport plus a date/budget.
- * B — knows what they want: speciality + level + (duration | start | budget | goal).
- * C — the rest.
+ * The CRM's own triage when the file has no grade (0-100, higher = call first).
+ * A (≥ 65, budget not refused): passport + date / budget / documents, or a confirmed departure.
+ * B (≥ 35): knows what they want, something is missing.
+ * C: only a speciality, budget refused, too young, or full scholarship only.
  */
+export function autoTriage(i: Intake): { grade: Grade; score: number; reason: string } {
+  const why: string[] = [];
+  const minus: string[] = [];
+  let s = 10;
+  if (clean(i.program)) s += 10;
+  if (clean(i.level)) s += 8;
+  if (clean(i.duration)) s += 6;
+  if (clean(i.start)) { s += 10; why.push("تاريخ بدء محدد"); }
+  if (clean(i.goal)) s += 4;
+
+  const budget = clean(i.budget);
+  const over = !!budget && OVER_BUDGET.test(budget) && !/\d/.test(budget);
+  if (budget) {
+    if (over) { s -= 20; minus.push("الميزانية لا تكفي"); }
+    else if (THINKING.test(budget)) { s += 4; }
+    else if (/\d/.test(budget) || BUDGET_OK.test(budget)) { s += 15; why.push("الميزانية مناسبة"); }
+  }
+
+  const passport = statusOf(i.passport);
+  if (passport === "yes") { s += 12; why.push("الجواز جاهز"); } else if (passport === "pending") s += 4;
+  const docs = [i.photo, i.certificates, i.transcripts].map(statusOf).filter((d) => d === "yes").length;
+  if (docs) { s += docs * 6; why.push("أرسل وثائق"); }
+  if (/\d/.test(clean(i.ielts))) s += 3;
+
+  const all = `${clean(i.start)} ${clean(i.goal)} ${clean(i.program)} ${clean(i.duration)}`;
+  if (URGENT.test(all)) { s += 15; why.push("يريد يبدأ قريباً"); }
+  if (MINOR.test(clean(i.level))) { s -= 20; minus.push("مازال صغير"); }
+  if (FULL_SCHOLARSHIP.test(`${all} ${budget}`)) { s -= 15; minus.push("يبحث عن منحة كاملة فقط"); }
+
+  const score = Math.max(0, Math.min(100, Math.round(s)));
+  const grade: Grade = score >= 65 && !over ? "A" : score >= 35 ? "B" : "C";
+  const reason = minus.length ? minus.join("، ") : why.length ? why.join("، ") : "معلومات قليلة";
+  return { grade, score, reason };
+}
+
+/** Free-text budget → CRM budget ("فوق الميزانية" → over · "نفكر" → thinking · "مناسب" / an amount → ok). */
+export function budgetOf(v: string | undefined): "ok" | "thinking" | "over" | null {
+  const s = clean(v);
+  if (!s) return null;
+  if (OVER_BUDGET.test(s) && !/\d/.test(s)) return "over";
+  if (THINKING.test(s)) return "thinking";
+  if (/\d/.test(s) || BUDGET_OK.test(s)) return "ok";
+  return null;
+}
+
 export function gradeOf(i: Intake): Grade {
-  const docs = [i.passport, i.photo, i.certificates, i.transcripts].map(statusOf);
-  const ready = docs.filter((d) => d === "yes").length;
-  const passport = docs[0] === "yes";
-  if (ready >= 2 || (passport && (clean(i.start) || clean(i.budget)))) return "A";
-  const knows = clean(i.program) && (clean(i.level) || clean(i.duration));
-  const plan = clean(i.duration) || clean(i.start) || clean(i.budget) || clean(i.goal);
-  if (knows && plan) return "B";
-  return "C";
+  return triageOf(i).grade;
+}
+
+const NEXT_STEP: Record<Grade, string> = {
+  A: "اتصل اليوم وابدأ ملف التسجيل",
+  B: "اسأل على المعلومة الناقصة (الميزانية / التاريخ / الجواز)",
+  C: "رسالة واحدة فقط، وتابع إذا جاوب",
+};
+
+/** The file's own triage when it has one (person / AI), else the CRM's. */
+export function triageOf(i: Intake, now = new Date().toISOString()): Triage {
+  const auto = autoTriage(i);
+  const set = clean(i.grade_set).toUpperCase().match(/^[ABC]\b/)?.[0] as Grade | undefined;
+  const p = Number(clean(i.priority).replace(",", "."));
+  const fromFile = !!set;
+  const grade = set ?? auto.grade;
+  return {
+    grade,
+    score: Number.isFinite(p) && clean(i.priority) ? Math.max(0, Math.min(100, Math.round(p))) : auto.score,
+    summary: clean(i.summary, 400) || summaryOf(i),
+    reason: clean(i.reason, 200) || (fromFile ? "" : auto.reason),
+    next: clean(i.next_step, 200) || NEXT_STEP[grade],
+    by: fromFile ? "file" : "auto",
+    at: now,
+  };
 }
 
 const GRADE_RANK: Record<Grade, number> = { C: 1, B: 2, A: 3 };
@@ -232,7 +339,7 @@ export function summaryOf(i: Intake): string {
 export function rawOf(i: Intake): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(i)) {
-    if (k === "extra" || k === "phone") continue;
+    if (k === "extra" || k === "phone" || TRIAGE_KEYS.has(k)) continue;
     const c = clean(v);
     if (c) out[k] = k === "channel" ? channelOf(c) ?? c : c;
   }
@@ -280,41 +387,45 @@ const SOURCE_NAME: Record<SourceKey, string> = {
 
 export function planMerge(existing: LeadRow | null, intake: Intake, source: SourceKey, now = new Date().toISOString()): MergePlan {
   const phone = normalizePhone(intake.phone);
-  const grade = gradeOf(intake);
+  const key = phone || intakeKey(intake);
+  const triage = triageOf(intake, now);
+  const grade = triage.grade;
+  const fromFile = triage.by === "file";
   const raw = rawOf(intake);
   const months = monthsOf(intake.duration);
   const passport = statusOf(intake.passport);
   const apu = /\bapu\b/i.test(`${intake.program ?? ""} ${intake.goal ?? ""}`);
 
   const values: Partial<Record<Fillable, unknown>> = {
-    full_name: clean(intake.full_name, 120) || null,
+    full_name: clean(intake.full_name, 120) || (!phone && intake.handle ? `@${intake.handle}` : null),
     email: clean(intake.email, 160) || null,
     wilaya: clean(intake.wilaya, 60) || null,
     program: clean(intake.program, 160) || null,
     level: levelOf(intake.level),
     passport: passport === "yes" ? "yes" : passport === "no" ? "no" : null,
+    budget: budgetOf(intake.budget),
     intake: clean(intake.start, 80) || null,
-    bot_summary: summaryOf(intake) || null,
+    bot_summary: (fromFile ? triage.summary : summaryOf(intake)) || null,
     duration_months: months,
     university: apu ? "APU" : null,
   };
 
   if (!existing) {
     const row: Record<string, unknown> = {
-      phone,
+      phone: phone || null,
       source: "whatsapp",
       stage: "new",
       grade,
       program_type: programTypeOf(intake),
-      details: { [source]: { ...raw, updated_at: now } },
+      details: { [source]: { ...raw, updated_at: now }, triage },
     };
     for (const [k, v] of Object.entries(values)) row[k] = v ?? null;
     return {
       kind: "insert",
-      phone,
+      phone: key,
       grade,
       row,
-      activity: `أضيف من ${SOURCE_NAME[source]} — درجة ${grade}`,
+      activity: `أضيف من ${SOURCE_NAME[source]} — درجة ${grade}${triage.reason ? ` (${triage.reason})` : ""}`,
     };
   }
 
@@ -333,8 +444,12 @@ export function planMerge(existing: LeadRow | null, intake: Intake, source: Sour
     patch.program_type = "institute";
   }
 
+  // The grade only goes up, except when the file carries its own grade (person / AI)
+  // and nobody has worked the lead yet (still "new"): then the file's grade wins.
   let newGrade: Grade | null = existing.grade;
-  if (!existing.grade || GRADE_RANK[grade] > GRADE_RANK[existing.grade]) {
+  const untouched = !existing.stage || existing.stage === "new";
+  const replace = fromFile && untouched && existing.grade !== grade;
+  if (!existing.grade || GRADE_RANK[grade] > GRADE_RANK[existing.grade] || replace) {
     patch.grade = grade;
     newGrade = grade;
     filled.push(existing.grade ? `الدرجة ${existing.grade} ← ${grade}` : `الدرجة ${grade}`);
@@ -344,17 +459,28 @@ export function planMerge(existing: LeadRow | null, intake: Intake, source: Sour
   const details = (existing.details ?? {}) as Record<string, unknown>;
   const before = (details[source] ?? {}) as Record<string, string>;
   const changedRaw = Object.entries(raw).filter(([k, v]) => before[k] !== v);
-  if (changedRaw.length) {
-    patch.details = { ...details, [source]: { ...before, ...raw, updated_at: now } };
-    if (!filled.length) filled.push(...changedRaw.map(([k]) => INTAKE_LABEL[k as keyof typeof INTAKE_LABEL] ?? k));
+  const oldTriage = details.triage as Partial<Triage> | undefined;
+  // A file triage always replaces the CRM's own one; an auto one never replaces a file one
+  const triageChanged = (fromFile || oldTriage?.by !== "file") &&
+    (oldTriage?.grade !== triage.grade || oldTriage?.score !== triage.score || oldTriage?.summary !== triage.summary ||
+     oldTriage?.next !== triage.next || oldTriage?.reason !== triage.reason);
+  if (changedRaw.length || triageChanged) {
+    const next: Record<string, unknown> = { ...details };
+    if (changedRaw.length) next[source] = { ...before, ...raw, updated_at: now };
+    if (triageChanged) next.triage = { ...triage, grade: newGrade ?? grade };
+    patch.details = next;
+    if (!filled.length) {
+      filled.push(...changedRaw.map(([k]) => INTAKE_LABEL[k as keyof typeof INTAKE_LABEL] ?? k));
+      if (triageChanged) filled.push("الملخص والأولوية");
+    }
   }
 
-  if (!Object.keys(patch).length) return { kind: "same", id: existing.id, phone, grade: existing.grade };
+  if (!Object.keys(patch).length) return { kind: "same", id: existing.id, phone: key, grade: existing.grade };
 
   return {
     kind: "update",
     id: existing.id,
-    phone,
+    phone: key,
     grade: newGrade,
     patch,
     filled,
@@ -394,6 +520,12 @@ export function parseCsv(text: string): string[][] {
 /** Which Intake field a column header is (the export's headers are Arabic; matched loosely). */
 export function fieldOfHeader(h: string): Exclude<keyof Intake, "extra"> | null {
   const s = h.trim().toLowerCase();
+  // Triage columns first ("سبب التصنيف" before "التصنيف")
+  if (/سبب|reason|why/.test(s)) return "reason";
+  if (/التصنيف|الدرجة|grade|classification|classe/.test(s)) return "grade_set";
+  if (/الأولوية|الاولوية|priority|score|priorité/.test(s)) return "priority";
+  if (/الملخص|summary|résumé/.test(s)) return "summary";
+  if (/الخطوة|next step|next action|prochaine/.test(s)) return "next_step";
   if (/whatsapp|wa id|phone|هاتف|رقم/.test(s)) return "phone";
   if (/المصدر|سمعت|منصة|source|platform/.test(s)) return "channel";
   if (/الاسم|name|nom/.test(s)) return "full_name";
@@ -430,14 +562,25 @@ export function intakesFromCsv(text: string): { intakes: Intake[]; skipped: numb
       const f = fields[idx];
       const v = clean(r[idx]);
       if (!v) return;
-      if (f === "phone") intake.phone = normalizePhone(v);
-      else if (f) intake[f] = intake[f] ? `${intake[f]} — ${v}` : v;
+      if (f === "phone") {
+        // The export sometimes puts a social account here ("moudjib_belkaid") instead of a number
+        if (/^\+?[\d\s().-]{8,}$/.test(v)) intake.phone = normalizePhone(v);
+        else if (/^@?[\w.]{2,40}$/.test(v)) intake.handle = v.replace(/^@/, "");
+      } else if (f) intake[f] = intake[f] ? `${intake[f]} — ${v}` : v;
       else intake.extra![h.trim()] = v;
     });
-    const hasInfo = Object.entries(intake).some(([k, v]) => k !== "phone" && k !== "extra" && !!v) || Object.keys(intake.extra!).length > 0;
-    if (intake.phone.length < 8 || !hasInfo) { skipped++; continue; }
-    const prev = byPhone.get(intake.phone);
-    if (!prev) byPhone.set(intake.phone, intake);
+    // …and then the real number in an extra column with no header
+    if (intake.phone.length < 8) {
+      const loose = r.slice(headers.length).map((c) => clean(c)).find((c) => /^\+?\d{9,15}$/.test(c));
+      if (loose) intake.phone = normalizePhone(loose);
+    }
+    if (intake.phone.length >= 8) delete intake.handle;
+    else intake.phone = "";
+    const hasInfo = Object.entries(intake).some(([k, v]) => k !== "phone" && k !== "extra" && k !== "handle" && !!v) || Object.keys(intake.extra!).length > 0;
+    const key = intakeKey(intake);
+    if (!key || !hasInfo) { skipped++; continue; }
+    const prev = byPhone.get(key);
+    if (!prev) byPhone.set(key, intake);
     else {
       for (const [k, v] of Object.entries(intake)) {
         if (k === "extra" || k === "phone" || !v) continue;

@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Link, Route, Router, Switch, useLocation } from "wouter";
 import { LayoutDashboard, Columns3, Users, Plus, LogOut, Handshake, Wallet, MessageCircle } from "lucide-react";
 import { Toaster, toast } from "sonner";
+import { MotionConfig, motion } from "framer-motion";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { signOut, useIsMember, useLeadsRealtime, useSession } from "./lib/api";
@@ -40,10 +41,12 @@ export default function CrmApp() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <div dir="rtl" className="min-h-screen bg-neutral-50 text-neutral-900">
-        <Gate />
-        <Toaster position="top-center" dir="rtl" richColors />
-      </div>
+      <MotionConfig reducedMotion="user">
+        <div dir="rtl" className="min-h-screen bg-neutral-50 text-neutral-900">
+          <Gate />
+          <Toaster position="top-center" dir="rtl" richColors />
+        </div>
+      </MotionConfig>
     </QueryClientProvider>
   );
 }
@@ -96,7 +99,7 @@ function readShared(): { text?: string; phone?: string } | null {
 function Shell({ email }: { email: string }) {
   const [shared] = useState(readShared);
   const [newOpen, setNewOpen] = useState(!!shared);
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
 
   useLeadsRealtime(true, (lead) => {
     if (lead.source.startsWith("website")) {
@@ -111,7 +114,7 @@ function Shell({ email }: { email: string }) {
       <header className="sticky top-0 z-30 print:hidden border-b border-neutral-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
           <Link href="/" className="flex items-center gap-2 font-extrabold text-brand-800">
-            <span className="grid size-8 place-items-center rounded-lg bg-brand-700 text-xs text-white">A2M</span>
+            <span className="grid size-8 place-items-center rounded-xl bg-gradient-to-br from-brand-600 to-brand-900 text-xs text-white shadow-sm shadow-brand-900/20">A2M</span>
             <span className="hidden sm:inline">CRM</span>
           </Link>
           <nav className="hidden items-center gap-1 lg:flex">
@@ -133,6 +136,12 @@ function Shell({ email }: { email: string }) {
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-6 print:max-w-none print:p-0">
+        <motion.div
+          key={location.split("?")[0]}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+        >
         <Switch>
           <Route path="/" component={DashboardPage} />
           <Route path="/pipeline" component={PipelinePage} />
@@ -147,6 +156,7 @@ function Shell({ email }: { email: string }) {
           <Route path="/new" component={DashboardPage} />
           <Route><p className="py-16 text-center text-neutral-500">الصفحة غير موجودة.</p></Route>
         </Switch>
+        </motion.div>
       </main>
 
       <NewLeadDialog
