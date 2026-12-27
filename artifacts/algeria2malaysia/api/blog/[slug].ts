@@ -4,7 +4,7 @@ const BASE = "https://algeria2malaysia.com";
 
 const ARTICLES: Record<string, { title: string; description: string; image: string }> = {
   "study-in-malaysia-algerian-students": {
-    title: "الدراسة في ماليزيا للجزائريين 2026 — الدليل الشامل",
+    title: "الدراسة في ماليزيا للجزائريين 2027 — الدليل الشامل",
     description: "الجامعات، الفيزا، التكاليف، وكل ما تحتاجه للدراسة في ماليزيا.",
     image: `${BASE}/opengraph.jpg`,
   },
@@ -19,17 +19,17 @@ const ARTICLES: Record<string, { title: string; description: string; image: stri
     image: `${BASE}/algeria2malaysia-experience-banner.jpg`,
   },
   "ielts-malaysia-preparation": {
-    title: "تحضير IELTS في ماليزيا — أفضل 5 معاهد للجزائريين 2026",
-    description: "دليل شامل لأفضل معاهد IELTS في كوالالمبور مع خطة دراسة 8 أسابيع.",
+    title: "تحضير IELTS في ماليزيا للجزائريين 2027 — الأسعار والخطة",
+    description: "أسعار IELTS لسنة 2027 في معهد Cambright بكوالالمبور مع خطة دراسة 8 أسابيع.",
     image: `${BASE}/opengraph.jpg`,
   },
   "cost-living-kuala-lumpur-students": {
-    title: "تكلفة المعيشة في كوالالمبور للطالب الجزائري 2026",
+    title: "تكلفة المعيشة في كوالالمبور للطالب الجزائري 2027",
     description: "ميزانية شهرية تفصيلية: السكن، الأكل، المواصلات. كيف تعيش بـ 1,500 RM.",
     image: `${BASE}/opengraph.jpg`,
   },
   "student-visa-malaysia-algeria": {
-    title: "كيف تحصل على فيزا الطالب لماليزيا من الجزائر — 2026",
+    title: "كيف تحصل على فيزا الطالب لماليزيا من الجزائر — 2027",
     description: "خطوات فيزا الطالب الماليزية: الوثائق، المدة، الأخطاء الشائعة.",
     image: `${BASE}/opengraph.jpg`,
   },
@@ -39,8 +39,8 @@ const ARTICLES: Record<string, { title: string; description: string; image: stri
     image: `${BASE}/albukhary-banner.jpg`,
   },
   "summer-camp-malaysia-children": {
-    title: "سامر كامب ماليزيا للأطفال والشباب 2026 — كل التفاصيل",
-    description: "برامج الصيف في ماليزيا للأطفال: أسعار، مواعيد، وكيف تحجز.",
+    title: "المخيم الصيفي في ماليزيا للأطفال 2027 — كل التفاصيل",
+    description: "المخيم الصيفي في معهد Cambright للأعمار من 7 إلى 15 سنة: البرنامج اليومي وكيف تسأل عن مواعيد 2027.",
     image: `${BASE}/opengraph.jpg`,
   },
 };

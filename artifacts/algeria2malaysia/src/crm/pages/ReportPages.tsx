@@ -24,7 +24,7 @@ const SOURCE_TITLE: Record<string, string> = {
   whatsapp_ai: "ملف واتساب (AI)",
   student_form: "استمارة الموقع",
   website_consultation: "الموقع — استشارة",
-  website_apply: "الموقع — تقديم جامعة",
+  website_apply: "الموقع — طلب تسجيل",
 };
 
 function usePrintTitle(title: string) {

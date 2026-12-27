@@ -1,54 +1,51 @@
+import { lazy, useEffect } from "react";
 import type { Page, PageState } from "@/types";
-
+import { universityByPage } from "@/data/universities";
 import HomePage from "@/pages/home/HomePage";
-import UniversitiesPage from "@/pages/universities/UniversitiesPage";
-import CompareUniversitiesPage from "@/pages/universities/CompareUniversitiesPage";
-import APUCoursesPage from "@/pages/universities/courses/APUCoursesPage";
-import APUBrochurePage from "@/pages/universities/APUBrochurePage";
-import StudentFormPage from "@/pages/form/StudentFormPage";
-import TaylorsCoursesPage from "@/pages/universities/courses/TaylorsCoursesPage";
-import MMUCoursesPage from "@/pages/universities/courses/MMUCoursesPage";
-import UniKLCoursesPage from "@/pages/universities/courses/UniKLCoursesPage";
-import LincolnCoursesPage from "@/pages/universities/courses/LincolnCoursesPage";
-import UTPCoursesPage from "@/pages/universities/courses/UTPCoursesPage";
-import UTMCoursesPage from "@/pages/universities/courses/UTMCoursesPage";
-import UTeMCoursesPage from "@/pages/universities/courses/UTeMCoursesPage";
-import UCSICoursesPage from "@/pages/universities/courses/UCSICoursesPage";
-import CityUCoursesPage from "@/pages/universities/courses/CityUCoursesPage";
-import SunwayCoursesPage from "@/pages/universities/courses/SunwayCoursesPage";
-import UPMCoursesPage from "@/pages/universities/courses/UPMCoursesPage";
-import InstituteListPage from "@/pages/institutes/InstituteListPage";
-import StratfordPage from "@/pages/institutes/detail/StratfordPage";
-import BigBenPage from "@/pages/institutes/detail/BigBenPage";
-import EricanPage from "@/pages/institutes/detail/EricanPage";
-import SheffieldPage from "@/pages/institutes/detail/SheffieldPage";
-import BrightPage from "@/pages/institutes/detail/BrightPage";
-import CambrightPage from "@/pages/institutes/detail/CambrightPage";
-import ApplyPage from "@/pages/apply/ApplyPage";
-import UniApplyPage from "@/pages/apply/UniApplyPage";
-import ThankYouPage from "@/pages/apply/ThankYouPage";
-import GlobalSearchPage from "@/pages/search/GlobalSearchPage";
-import ConsultationPage from "@/pages/consultation/ConsultationPage";
-import BlogPage from "@/pages/blog/BlogPage";
-import NotFound from "@/pages/not-found";
 
-export const PAGES_WITH_NAVBAR = new Set<Page>([
-  "home", "universities", "institutes", "blog",
+// Each page is its own file, downloaded when it is opened (or just before, see below).
+const load = {
+  universities: () => import("@/pages/universities/UniversitiesPage"),
+  courses: () => import("@/pages/universities/UniversityCoursesPage"),
+  compare: () => import("@/pages/universities/CompareUniversitiesPage"),
+  search: () => import("@/pages/search/GlobalSearchPage"),
+  institutes: () => import("@/pages/institutes/InstituteListPage"),
+  cambright: () => import("@/pages/institutes/detail/CambrightPage"),
+  apply: () => import("@/pages/apply/ApplyPage"),
+};
+const UniversitiesPage = lazy(load.universities);
+const UniversityCoursesPage = lazy(load.courses);
+const CompareUniversitiesPage = lazy(load.compare);
+const GlobalSearchPage = lazy(load.search);
+const InstituteListPage = lazy(load.institutes);
+const CambrightPage = lazy(load.cambright);
+const ApplyPage = lazy(load.apply);
+const APUBrochurePage = lazy(() => import("@/pages/universities/APUBrochurePage"));
+const StudentFormPage = lazy(() => import("@/pages/form/StudentFormPage"));
+const ThankYouPage = lazy(() => import("@/pages/apply/ThankYouPage"));
+const ConsultationPage = lazy(() => import("@/pages/consultation/ConsultationPage"));
+const BlogPage = lazy(() => import("@/pages/blog/BlogPage"));
+const NotFound = lazy(() => import("@/pages/not-found"));
+
+const UNIVERSITY_PAGES: Page[] = [
   "upm", "apu", "taylors", "mmu", "unikl", "lincoln",
   "utp", "utm", "utem", "ucsi", "cityu-courses", "sunway",
-  "search", "compare", "consultation",
-  "stratford-institute", "bigben-institute", "erican-institute",
-  "sheffield-institute", "bright-institute", "cambright-institute",
-  "apu-brochure", "student-form",
+];
+
+export const PAGES_WITH_NAVBAR = new Set<Page>([
+  "home", "universities", "institutes", "blog", ...UNIVERSITY_PAGES,
+  "search", "compare", "consultation", "cambright-institute",
+  "apply", "uni-apply", "thank-you", "apu-brochure", "student-form",
 ]);
 
 export const PAGES_WITH_FOOTER = new Set<Page>([
-  "home", "universities", "institutes", "blog",
-  "upm", "apu", "taylors", "mmu", "unikl", "lincoln",
-  "utp", "utm", "utem", "ucsi", "cityu-courses", "sunway",
-  "search", "compare",
-  "stratford-institute", "bigben-institute", "erican-institute",
-  "sheffield-institute", "bright-institute", "cambright-institute",
+  "home", "universities", "institutes", "blog", ...UNIVERSITY_PAGES,
+  "search", "compare", "cambright-institute",
+]);
+
+/** These pages already carry their own WhatsApp / form buttons. */
+export const PAGES_WITH_OWN_CONTACT = new Set<Page>([
+  "apu-brochure", "student-form", "consultation", "uni-apply", "thank-you", "apply",
 ]);
 
 interface RouterProps {
@@ -57,34 +54,26 @@ interface RouterProps {
 }
 
 export default function Router({ page, state }: RouterProps) {
+  // Once the visitor is reading, fetch the main pages quietly so the next click opens at once.
+  useEffect(() => {
+    const t = setTimeout(() => Object.values(load).forEach((fn) => void fn().catch(() => {})), 4000);
+    return () => clearTimeout(t);
+  }, []);
+
+  const university = universityByPage(page);
+  if (university) return <UniversityCoursesPage university={university} />;
+
   switch (page) {
     case "home":                return <HomePage />;
     case "universities":        return <UniversitiesPage />;
     case "compare":             return <CompareUniversitiesPage />;
-    case "apu":                 return <APUCoursesPage />;
     case "apu-brochure":        return <APUBrochurePage />;
     case "student-form":        return <StudentFormPage />;
-    case "taylors":             return <TaylorsCoursesPage />;
-    case "mmu":                 return <MMUCoursesPage />;
-    case "unikl":               return <UniKLCoursesPage />;
-    case "lincoln":             return <LincolnCoursesPage />;
-    case "utp":                 return <UTPCoursesPage />;
-    case "utm":                 return <UTMCoursesPage />;
-    case "utem":                return <UTeMCoursesPage />;
-    case "ucsi":                return <UCSICoursesPage />;
-    case "cityu-courses":       return <CityUCoursesPage />;
-    case "sunway":              return <SunwayCoursesPage />;
-    case "upm":                 return <UPMCoursesPage />;
     case "institutes":          return <InstituteListPage />;
-    case "stratford-institute": return <StratfordPage />;
-    case "bigben-institute":    return <BigBenPage />;
-    case "erican-institute":    return <EricanPage />;
-    case "sheffield-institute": return <SheffieldPage />;
-    case "bright-institute":    return <BrightPage />;
     case "cambright-institute": return <CambrightPage />;
-    case "apply":               return <ApplyPage initialType={state.type} />;
-    case "uni-apply":           return <UniApplyPage />;
-    case "thank-you":           return <ThankYouPage />;
+    case "apply":               return <ApplyPage start={state} />;
+    case "uni-apply":           return <ApplyPage start={{ ...state, type: "university" }} />;
+    case "thank-you":           return <ThankYouPage failedFiles={state.failedFiles} />;
     case "search":              return <GlobalSearchPage />;
     case "consultation":        return <ConsultationPage />;
     case "blog":                return <BlogPage />;

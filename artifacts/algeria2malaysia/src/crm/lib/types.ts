@@ -140,7 +140,7 @@ export const GRADE_LABEL: Record<Grade, string> = {
 export const SOURCE_LABEL: Record<Source, string> = {
   whatsapp: "واتساب",
   website_consultation: "الموقع — استشارة",
-  website_apply: "الموقع — تقديم جامعة",
+  website_apply: "الموقع — طلب تسجيل",
   manual: "يدوي",
   referral: "توصية",
   other: "أخرى",

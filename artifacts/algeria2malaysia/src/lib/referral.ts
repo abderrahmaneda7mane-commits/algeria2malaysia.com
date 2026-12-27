@@ -1,4 +1,4 @@
-import { WHATSAPP_NUMBER } from "@/data/institutes";
+import { WHATSAPP_NUMBER } from "@/lib/whatsapp";
 
 /**
  * Partner referral tracking.

@@ -1,0 +1,435 @@
+{
+ "updated": "2026-11-12",
+ "unis": {
+  "2": {
+   "certificate": {
+    "count": 1,
+    "priced": 0,
+    "min": null,
+    "max": null,
+    "tmin": null,
+    "tmax": null
+   },
+   "bachelor": {
+    "count": 33,
+    "priced": 6,
+    "min": 34900,
+    "max": 34900,
+    "tmin": 108500,
+    "tmax": 108500
+   },
+   "diploma": {
+    "count": 4,
+    "priced": 1,
+    "min": 27900,
+    "max": 27900,
+    "tmin": 55800,
+    "tmax": 55800
+   },
+   "phd": {
+    "count": 2,
+    "priced": 0,
+    "min": null,
+    "max": null,
+    "tmin": null,
+    "tmax": null
+   },
+   "foundation": {
+    "count": 5,
+    "priced": 0,
+    "min": null,
+    "max": null,
+    "tmin": null,
+    "tmax": null
+   },
+   "master": {
+    "count": 29,
+    "priced": 9,
+    "min": 16500,
+    "max": 45800,
+    "tmin": 33000,
+    "tmax": 45800
+   }
+  },
+  "3": {
+   "bachelor": {
+    "count": 26,
+    "priced": 8,
+    "min": 48912,
+    "max": 48912,
+    "tmin": 124080,
+    "tmax": 124080
+   },
+   "diploma": {
+    "count": 2,
+    "priced": 0,
+    "min": null,
+    "max": null,
+    "tmin": null,
+    "tmax": null
+   },
+   "phd": {
+    "count": 3,
+    "priced": 1,
+    "min": 17920,
+    "max": 17920,
+    "tmin": 53760,
+    "tmax": 53760
+   },
+   "foundation": {
+    "count": 7,
+    "priced": 0,
+    "min": null,
+    "max": null,
+    "tmin": null,
+    "tmax": null
+   },
+   "master": {
+    "count": 5,
+    "priced": 1,
+    "min": 18550,
+    "max": 18550,
+    "tmin": 37100,
+    "tmax": 37100
+   }
+  },
+  "4": {
+   "bachelor": {
+    "count": 20,
+    "priced": 6,
+    "min": 28400,
+    "max": 28400,
+    "tmin": 85100,
+    "tmax": 85200
+   },
+   "diploma": {
+    "count": 5,
+    "priced": 0,
+    "min": null,
+    "max": null,
+    "tmin": null,
+    "tmax": null
+   },
+   "phd": {
+    "count": 1,
+    "priced": 0,
+    "min": null,
+    "max": null,
+    "tmin": null,
+    "tmax": null
+   },
+   "master": {
+    "count": 8,
+    "priced": 2,
+    "min": 18400,
+    "max": 24650,
+    "tmin": 18400,
+    "tmax": 24650
+   },
+   "foundation": {
+    "count": 7,
+    "priced": 0,
+    "min": null,
+    "max": null,
+    "tmin": null,
+    "tmax": null
+   }
+  },
+  "5": {
+   "bachelor": {
+    "count": 31,
+    "priced": 2,
+    "min": 25215,
+    "max": 38400,
+    "tmin": 75645,
+    "tmax": 115200
+   },
+   "diploma": {
+    "count": 8,
+    "priced": 0,
+    "min": null,
+    "max": null,
+    "tmin": null,
+    "tmax": null
+   },
+   "phd": {
+    "count": 4,
+    "priced": 0,
+    "min": null,
+    "max": null,
+    "tmin": null,
+    "tmax": null
+   },
+   "foundation": {
+    "count": 8,
+    "priced": 0,
+    "min": null,
+    "max": null,
+    "tmin": null,
+    "tmax": null
+   },
+   "master": {
+    "count": 9,
+    "priced": 1,
+    "min": 20374,
+    "max": 20374,
+    "tmin": 30561,
+    "tmax": 30561
+   }
+  },
+  "6": {
+   "bachelor": {
+    "count": 23,
+    "priced": 3,
+    "min": 12667,
+    "max": 12667,
+    "tmin": 38000,
+    "tmax": 38000
+   },
+   "diploma": {
+    "count": 10,
+    "priced": 1,
+    "min": 10800,
+    "max": 10800,
+    "tmin": 27000,
+    "tmax": 27000
+   },
+   "phd": {
+    "count": 10,
+    "priced": 2,
+    "min": 20000,
+    "max": 20000,
+    "tmin": 60000,
+    "tmax": 60000
+   },
+   "foundation": {
+    "count": 5,
+    "priced": 0,
+    "min": null,
+    "max": null,
+    "tmin": null,
+    "tmax": null
+   },
+   "master": {
+    "count": 18,
+    "priced": 3,
+    "min": 22500,
+    "max": 26667,
+    "tmin": 40000,
+    "tmax": 45000
+   }
+  },
+  "7": {
+   "bachelor": {
+    "count": 8,
+    "priced": 1,
+    "min": 41233,
+    "max": 41233,
+    "tmin": 123700,
+    "tmax": 123700
+   },
+   "foundation": {
+    "count": 2,
+    "priced": 0,
+    "min": null,
+    "max": null,
+    "tmin": null,
+    "tmax": null
+   },
+   "master": {
+    "count": 7,
+    "priced": 1,
+    "min": 29450,
+    "max": 29450,
+    "tmin": 29450,
+    "tmax": 29450
+   }
+  },
+  "8": {
+   "bachelor": {
+    "count": 23,
+    "priced": 5,
+    "min": 14062,
+    "max": 15312,
+    "tmin": 45336,
+    "tmax": 61248
+   },
+   "phd": {
+    "count": 11,
+    "priced": 2,
+    "min": 16200,
+    "max": 16200,
+    "tmin": 48600,
+    "tmax": 48600
+   },
+   "master": {
+    "count": 21,
+    "priced": 8,
+    "min": 12700,
+    "max": 30000,
+    "tmin": 25400,
+    "tmax": 34650
+   }
+  },
+  "9": {
+   "bachelor": {
+    "count": 17,
+    "priced": 7,
+    "min": 28100,
+    "max": 28100,
+    "tmin": 57367,
+    "tmax": 57367
+   },
+   "phd": {
+    "count": 1,
+    "priced": 0,
+    "min": null,
+    "max": null,
+    "tmin": null,
+    "tmax": null
+   },
+   "master": {
+    "count": 18,
+    "priced": 7,
+    "min": 22065,
+    "max": 30465,
+    "tmin": 22065,
+    "tmax": 30465
+   }
+  },
+  "10": {
+   "bachelor": {
+    "count": 28,
+    "priced": 7,
+    "min": 21410,
+    "max": 31273,
+    "tmin": 75630,
+    "tmax": 105150
+   },
+   "diploma": {
+    "count": 8,
+    "priced": 0,
+    "min": null,
+    "max": null,
+    "tmin": null,
+    "tmax": null
+   },
+   "phd": {
+    "count": 3,
+    "priced": 1,
+    "min": 15234,
+    "max": 15234,
+    "tmin": 45701,
+    "tmax": 45701
+   },
+   "foundation": {
+    "count": 26,
+    "priced": 0,
+    "min": null,
+    "max": null,
+    "tmin": null,
+    "tmax": null
+   },
+   "master": {
+    "count": 11,
+    "priced": 2,
+    "min": 12525,
+    "max": 50050,
+    "tmin": 25050,
+    "tmax": 50050
+   }
+  },
+  "11": {
+   "bachelor": {
+    "count": 10,
+    "priced": 3,
+    "min": 11000,
+    "max": 11000,
+    "tmin": 36000,
+    "tmax": 48000
+   },
+   "diploma": {
+    "count": 5,
+    "priced": 0,
+    "min": null,
+    "max": null,
+    "tmin": null,
+    "tmax": null
+   },
+   "phd": {
+    "count": 3,
+    "priced": 0,
+    "min": null,
+    "max": null,
+    "tmin": null,
+    "tmax": null
+   },
+   "foundation": {
+    "count": 9,
+    "priced": 0,
+    "min": null,
+    "max": null,
+    "tmin": null,
+    "tmax": null
+   },
+   "master": {
+    "count": 10,
+    "priced": 2,
+    "min": 40000,
+    "max": 40000,
+    "tmin": 40000,
+    "tmax": 40000
+   }
+  },
+  "12": {
+   "foundation": {
+    "count": 4,
+    "priced": 0,
+    "min": null,
+    "max": null,
+    "tmin": null,
+    "tmax": null
+   },
+   "bachelor": {
+    "count": 17,
+    "priced": 3,
+    "min": 25840,
+    "max": 40470,
+    "tmin": 103255,
+    "tmax": 105850
+   },
+   "diploma": {
+    "count": 5,
+    "priced": 1,
+    "min": 26660,
+    "max": 26660,
+    "tmin": 45520,
+    "tmax": 45520
+   },
+   "phd": {
+    "count": 1,
+    "priced": 0,
+    "min": null,
+    "max": null,
+    "tmin": null,
+    "tmax": null
+   },
+   "certificate": {
+    "count": 1,
+    "priced": 1,
+    "min": 9900,
+    "max": 9900,
+    "tmin": 9900,
+    "tmax": 9900
+   },
+   "master": {
+    "count": 7,
+    "priced": 3,
+    "min": 19300,
+    "max": 44600,
+    "tmin": 38600,
+    "tmax": 44600
+   }
+  }
+ }
+}

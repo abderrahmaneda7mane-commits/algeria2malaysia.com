@@ -1,16 +1,28 @@
+import type { LevelKey } from "@/data/universities";
+import type { CambrightProgram } from "@/data/cambright";
+
 export type Page =
   | "home" | "apply" | "thank-you" | "universities" | "uni-apply"
   | "upm" | "apu" | "taylors" | "mmu" | "unikl" | "lincoln"
   | "utp" | "utm" | "utem" | "ucsi" | "cityu-courses" | "sunway"
   | "search" | "compare" | "consultation"
-  | "stratford-institute" | "bigben-institute" | "erican-institute"
-  | "sheffield-institute" | "bright-institute" | "cambright-institute"
+  | "cambright-institute"
   | "institutes" | "blog" | "apu-brochure" | "student-form";
 
 export interface PageState {
   type?: "institute" | "university";
   scrollTo?: string;
+  /** apply page: what the visitor picked before opening the form */
   university?: string;
+  course?: string;
+  level?: LevelKey;
+  program?: CambrightProgram;
+  /** months of the course, or hours for private lessons */
+  amount?: number;
+  /** thank-you page: files that could not be uploaded */
+  failedFiles?: string[];
+  /** search page: text to look for on arrival */
+  query?: string;
 }
 
 interface NavStore {
@@ -38,11 +50,6 @@ export const PAGE_TO_URL: Record<Page, string> = {
   ucsi:                  "/study-ucsi-malaysia",
   "cityu-courses":       "/study-cityu-malaysia",
   sunway:                "/study-sunway-malaysia",
-  "stratford-institute": "/english-course-stratford-kl",
-  "bigben-institute":    "/english-course-bigben-kl",
-  "erican-institute":    "/english-course-erican-kl",
-  "sheffield-institute": "/english-course-sheffield-kl",
-  "bright-institute":    "/english-course-bright-kl",
   "cambright-institute": "/english-course-cambright-klcc",
   apply:                 "/apply",
   "thank-you":           "/thank-you",
@@ -56,8 +63,15 @@ const URL_TO_PAGE: Record<string, Page> = Object.fromEntries(
   (Object.entries(PAGE_TO_URL) as [Page, string][]).map(([page, url]) => [url, page])
 );
 
+/** Pages of the institutes we no longer work with: old links now open Cambright. */
+const RETIRED_INSTITUTE = /^\/english-course-(stratford|bigben|erican|sheffield|bright)-kl$/;
+
 function getPageFromUrl(): Page {
   const path = window.location.pathname.replace(/\/$/, "") || "/";
+  if (RETIRED_INSTITUTE.test(path)) {
+    window.history.replaceState({}, "", PAGE_TO_URL["cambright-institute"]);
+    return "cambright-institute";
+  }
   if (URL_TO_PAGE[path]) return URL_TO_PAGE[path];
   if (path.startsWith("/blog/")) return "blog";
   return "home";
@@ -75,7 +89,7 @@ export function navigate(page: Page, state: PageState = {}) {
   const url = PAGE_TO_URL[page] ?? "/";
   window.history.pushState({ page, state }, "", url);
   if (!state.scrollTo) {
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "instant" });
   }
   store.listeners.forEach((fn) => fn());
 }

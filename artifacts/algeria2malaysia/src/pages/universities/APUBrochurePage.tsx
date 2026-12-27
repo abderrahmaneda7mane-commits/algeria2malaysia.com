@@ -12,10 +12,10 @@ import { setNavForceScrolled } from "@/hooks/useNavigate";
 /**
  * /apu — brochure the WhatsApp bot sends to undecided leads.
  * Mobile first (opened from WhatsApp), animated, no outbound links: every call to action opens our WhatsApp.
- * Prices checked on Unibexs and intakes on apu.edu.my (Dec 2026). Same fees for the three programmes.
+ * Prices checked on the partner catalogue and intakes on apu.edu.my (Dec 2026). Same fees for the three programmes.
  */
 
-const WA_NUMBER = "601112200603";
+import { WHATSAPP_NUMBER as WA_NUMBER } from "@/lib/whatsapp";
 const EUR_RATE = 5;
 const eur = (rm: number) => Math.round(rm / EUR_RATE).toLocaleString("en-US");
 const fmt = (n: number) => n.toLocaleString("en-US");

@@ -1,16 +1,14 @@
-import { useState, useEffect } from "react";
-import { AnimatePresence } from "framer-motion";
+import { useState, useEffect, Suspense } from "react";
 import Providers from "./providers";
-import Router, { PAGES_WITH_NAVBAR, PAGES_WITH_FOOTER } from "./router";
+import Router, { PAGES_WITH_NAVBAR, PAGES_WITH_FOOTER, PAGES_WITH_OWN_CONTACT } from "./router";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
-import FormReturnPopup from "@/components/shared/FormReturnPopup";
 import PageTransition from "@/components/shared/PageTransition";
+import FloatingWhatsApp from "@/components/shared/FloatingWhatsApp";
 import { getNavState, subscribeNav, handlePopState } from "@/hooks/useNavigate";
 
 export default function App() {
   const [nav, setNav] = useState(getNavState);
-  const [showFormPopup, setShowFormPopup] = useState(false);
 
   useEffect(() => subscribeNav(() => setNav(getNavState())), []);
 
@@ -19,32 +17,21 @@ export default function App() {
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
-  useEffect(() => {
-    function handleVisibilityChange() {
-      if (document.visibilityState === "visible" && sessionStorage.getItem("formOpened") === "1") {
-        sessionStorage.removeItem("formOpened");
-        setShowFormPopup(true);
-      }
-    }
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
-  }, []);
-
   const { page, state } = nav;
 
   return (
     <Providers>
-      <div className="min-h-screen bg-white flex flex-col">
-        {PAGES_WITH_NAVBAR.has(page) && <Navbar />}
+      <div className="site min-h-screen bg-white flex flex-col">
+        {PAGES_WITH_NAVBAR.has(page) && <Navbar page={page} />}
         <main className="flex-1">
-          <AnimatePresence mode="wait">
+          <Suspense fallback={<div className="min-h-screen grid place-items-center"><div className="loader" role="status" aria-label="جارٍ التحميل" /></div>}>
             <PageTransition pageKey={page}>
-              <Router page={page} state={state} />
+              <Router key={page} page={page} state={state} />
             </PageTransition>
-          </AnimatePresence>
+          </Suspense>
         </main>
         {PAGES_WITH_FOOTER.has(page) && <Footer />}
-        {showFormPopup && <FormReturnPopup onClose={() => setShowFormPopup(false)} />}
+        {!PAGES_WITH_OWN_CONTACT.has(page) && <FloatingWhatsApp page={page} />}
       </div>
     </Providers>
   );

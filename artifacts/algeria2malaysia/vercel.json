@@ -1,8 +1,21 @@
 {
   "buildCommand": "pnpm run build",
   "outputDirectory": "dist",
+  "redirects": [
+    {
+      "source": "/english-course-:old(stratford|bigben|erican|sheffield|bright)-kl",
+      "destination": "/english-course-cambright-klcc",
+      "permanent": true
+    }
+  ],
   "rewrites": [
-    { "source": "/blog/:slug", "destination": "/api/blog/:slug" },
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    {
+      "source": "/blog/:slug",
+      "destination": "/api/blog/:slug"
+    },
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
   ]
 }

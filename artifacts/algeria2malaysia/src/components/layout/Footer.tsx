@@ -1,272 +1,71 @@
-﻿import { useNavigate, Page, PAGE_TO_URL } from "@/hooks/useNavigate";
-import { ArrowLeft, MessageCircle } from "lucide-react";
+import type { Page } from "@/hooks/useNavigate";
+import { UNIVERSITIES } from "@/data/universities";
+import { WhatsAppButton } from "@/components/shared/WhatsApp";
+import PageLink from "@/components/shared/PageLink";
 
-const WA_LINK = "https://wa.me/601112200603";
-
-interface FooterLink { label: string; page?: Page; href?: string; }
-
-const UNIVERSITIES: FooterLink[] = [
-  { label: "جامعة APU",        page: "apu" },
-  { label: "جامعة تايلورز",    page: "taylors" },
-  { label: "جامعة MMU",        page: "mmu" },
-  { label: "جامعة UniKL",      page: "unikl" },
-  { label: "جامعة UPM",        page: "upm" },
-  { label: "جامعة لينكولن",    page: "lincoln" },
-  { label: "جامعة UTP",        page: "utp" },
-  { label: "جامعة UTM",        page: "utm" },
-  { label: "جامعة UTeM",       page: "utem" },
-  { label: "جامعة UCSI",       page: "ucsi" },
-  { label: "جامعة CityU",      page: "cityu-courses" },
-  { label: "جامعة سونواي",     page: "sunway" },
+const JOURNEY: { label: string; page: Page }[] = [
+  { label: "كل الجامعات", page: "universities" },
+  { label: "ابحث عن تخصص", page: "search" },
+  { label: "قارن الجامعات", page: "compare" },
+  { label: "ابدأ التسجيل", page: "apply" },
+];
+const MORE: { label: string; page: Page }[] = [
+  { label: "كورس الإنجليزية في Cambright", page: "cambright-institute" },
+  { label: "معهد الإنجليزية", page: "institutes" },
+  { label: "استشارة مجانية", page: "consultation" },
+  { label: "مقالات ونصائح", page: "blog" },
 ];
 
-const INSTITUTES: FooterLink[] = [
-  { label: "معهد ستراتفورد",   page: "stratford-institute" },
-  { label: "معهد بيغ بان",     page: "bigben-institute" },
-  { label: "معهد إيريكان",     page: "erican-institute" },
-  { label: "معهد شيفيلد",      page: "sheffield-institute" },
-  { label: "مركز برايت للغات",    page: "bright-institute" },
-  { label: "معهد Cambright الدولي", page: "cambright-institute" },
+const SOCIAL = [
+  { label: "Instagram", href: "https://www.instagram.com/algeria2malaysia?igsh=MXE2emw2aTc0eWZnbw%3D%3D&utm_source=qr",
+    d: "M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z" },
+  { label: "TikTok", href: "https://www.tiktok.com/@algeria2malaysiaa?_r=1&_t=ZS-957y69kPwJD",
+    d: "M19.59 6.69a4.83 4.83 0 01-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 01-2.88 2.5 2.89 2.89 0 01-2.89-2.89 2.89 2.89 0 012.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 00-.79-.05 6.34 6.34 0 00-6.34 6.34 6.34 6.34 0 006.34 6.34 6.34 6.34 0 006.33-6.34V8.69a8.27 8.27 0 004.84 1.55V6.79a4.85 4.85 0 01-1.07-.1z" },
+  { label: "Facebook", href: "https://www.facebook.com/algeria2malaysia",
+    d: "M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" },
 ];
 
-const SERVICES: FooterLink[] = [
-  { label: "استكشف الجامعات",  page: "universities" },
-  { label: "عبّئ فورم المعهد",  page: "apply" },
-  { label: "قارن الجامعات",     page: "compare" },
-  { label: "بحث شامل",          page: "search" },
-  { label: "مقالات ونصائح",     page: "blog" },
-];
+const linkCls = "inline-block py-1.5 text-[#b9cdbf] hover:text-white";
 
 export default function Footer() {
-  const { go } = useNavigate();
-
-  function handleLink(e: React.MouseEvent, link: FooterLink) {
-    e.preventDefault();
-    if (link.href) window.open(link.href, "_blank", "noopener noreferrer");
-    else if (link.page) go(link.page);
-  }
-
-  function getHref(link: FooterLink): string {
-    if (link.href) return link.href;
-    if (link.page) return PAGE_TO_URL[link.page] ?? "/";
-    return "/";
-  }
-
   return (
-    <footer className="relative overflow-hidden" dir="rtl">
-      {/* ── Background ── */}
-      <div className="absolute inset-0 bg-[#0a1f12]" />
-      <div className="absolute inset-0 bg-gradient-to-br from-green-950/80 via-[#0a1f12] to-gray-950/90" />
-      {/* Subtle radial glow */}
-      <div className="absolute top-0 right-1/4 w-[600px] h-[400px] bg-green-800/15 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-1/3 w-[400px] h-[300px] bg-emerald-900/10 rounded-full blur-3xl pointer-events-none" />
-
-      <div className="relative z-10">
-        {/* ── CTA Strip ── */}
-        <div className="border-b border-white/8">
-          <div className="max-w-7xl mx-auto px-4 py-8 flex flex-col sm:flex-row items-center justify-between gap-5">
-            <div>
-              <p className="text-white font-bold text-lg mb-1">هل أنت جاهز للدراسة في ماليزيا؟</p>
-              <p className="text-green-300/80 text-sm">احصل على استشارة مجانية وابدأ رحلتك اليوم</p>
+    <footer className="site-footer on-night" dir="rtl">
+      <div className="wrap pt-14">
+        <div className="grid gap-10 md:grid-cols-[1.4fr_1.6fr_1fr_1.2fr] pb-12">
+          <div>
+            <div className="flex items-center gap-3 mb-4">
+              <img src="/logo-192.webp" alt="" width={48} height={48} loading="lazy" className="w-12 h-12 rounded-full object-cover" />
+              <span dir="ltr" className="font-heading font-bold text-lg">Algeria2Malaysia</span>
             </div>
-            <div className="flex gap-3 flex-shrink-0">
-              <a
-                href={WA_LINK}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-2 bg-green-500 hover:bg-green-400 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition-all duration-200 shadow-[0_4px_16px_-2px_rgba(34,197,94,0.30)] hover:shadow-[0_6px_20px_-2px_rgba(34,197,94,0.40)] hover:-translate-y-0.5"
-              >
-                <MessageCircle size={15} />
-                واتساب
-              </a>
-            </div>
-          </div>
-        </div>
-
-        {/* ── Main footer grid ── */}
-        <div className="max-w-7xl mx-auto px-4 py-12">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 mb-10">
-
-            {/* Brand */}
-            <div className="col-span-2 md:col-span-1">
-              <a href="/" onClick={(e) => { e.preventDefault(); go("home"); }} className="flex items-center gap-3 mb-5 group">
-                <div className="relative">
-                  <div className="absolute inset-0 rounded-full bg-green-400/20 scale-125 opacity-0 group-hover:opacity-100 blur-sm transition-opacity duration-300" />
-                  <img
-                    src="/logo-hq.jpg"
-                    alt="Algeria2Malaysia"
-                    className="relative w-11 h-11 rounded-full object-cover ring-2 ring-green-500/40 group-hover:ring-green-400 transition-all"
-                  />
-                </div>
-                <div className="text-right">
-                  <div className="font-extrabold text-white text-[15px] leading-tight">Algeria2Malaysia</div>
-                  <div className="text-green-400/80 text-[11px] tracking-widest uppercase">الجزائر · ماليزيا</div>
-                </div>
-              </a>
-              <p className="text-gray-400/90 text-sm leading-relaxed mb-6">
-                نساعد الطلاب الجزائريين على الدراسة في أفضل الجامعات والمعاهد الماليزية — من القبول حتى الوصول.
-              </p>
-              {/* Social proof badge */}
-              <div className="inline-flex items-center gap-2 bg-green-900/40 border border-green-700/30 rounded-xl px-3 py-2 text-xs text-green-300">
-                <div className="flex gap-0.5">
-                  {[1,2,3,4,5].map(i => (
-                    <svg key={i} className="w-3 h-3 fill-amber-400" viewBox="0 0 20 20">
-                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
-                    </svg>
-                  ))}
-                </div>
-                <span>موثوق من الطلاب الجزائريين</span>
-              </div>
-            </div>
-
-            {/* Universities */}
-            <div>
-              <h3 className="font-bold text-white/90 text-sm mb-4 flex items-center gap-2">
-                <span className="w-1 h-4 bg-green-500 rounded-full block" />
-                الجامعات
-              </h3>
-              <ul className="space-y-2">
-                {UNIVERSITIES.slice(0, 7).map((l) => (
-                  <li key={l.label}>
-                    <a
-                      href={getHref(l)}
-                      onClick={(e) => handleLink(e, l)}
-                      className="text-gray-400/90 hover:text-green-400 text-sm transition-colors duration-150 text-right w-full flex items-center gap-1.5 group"
-                    >
-                      <ArrowLeft size={10} className="opacity-0 group-hover:opacity-100 transition-all -translate-x-1 group-hover:translate-x-0 text-green-500 flex-shrink-0" />
-                      {l.label}
-                    </a>
-                  </li>
-                ))}
-                <li>
-                  <a
-                    href={PAGE_TO_URL["universities"]}
-                    onClick={(e) => { e.preventDefault(); go("universities"); }}
-                    className="text-green-500 hover:text-green-400 text-sm font-semibold transition-colors flex items-center gap-1.5 group mt-1"
-                  >
-                    <span>عرض كل الجامعات</span>
-                    <ArrowLeft size={12} className="group-hover:-translate-x-0.5 transition-transform" />
-                  </a>
-                </li>
-              </ul>
-            </div>
-
-            {/* Institutes */}
-            <div>
-              <h3 className="font-bold text-white/90 text-sm mb-4 flex items-center gap-2">
-                <span className="w-1 h-4 bg-emerald-500 rounded-full block" />
-                معاهد اللغة
-              </h3>
-              <ul className="space-y-2 mb-5">
-                {INSTITUTES.map((l) => (
-                  <li key={l.label}>
-                    <a
-                      href={getHref(l)}
-                      onClick={(e) => handleLink(e, l)}
-                      className="text-gray-400/90 hover:text-green-400 text-sm transition-colors duration-150 text-right w-full flex items-center gap-1.5 group"
-                    >
-                      <ArrowLeft size={10} className="opacity-0 group-hover:opacity-100 transition-all -translate-x-1 group-hover:translate-x-0 text-green-500 flex-shrink-0" />
-                      {l.label}
-                    </a>
-                  </li>
-                ))}
-                <li>
-                  <a
-                    href={PAGE_TO_URL["institutes"]}
-                    onClick={(e) => { e.preventDefault(); go("institutes"); }}
-                    className="text-green-500 hover:text-green-400 text-sm font-semibold transition-colors flex items-center gap-1.5 group mt-1"
-                  >
-                    <span>عرض كل المعاهد</span>
-                    <ArrowLeft size={12} className="group-hover:-translate-x-0.5 transition-transform" />
-                  </a>
-                </li>
-              </ul>
-            </div>
-
-            {/* Services + Nav */}
-            <div>
-              <h3 className="font-bold text-white/90 text-sm mb-4 flex items-center gap-2">
-                <span className="w-1 h-4 bg-teal-500 rounded-full block" />
-                خدماتنا
-              </h3>
-              <ul className="space-y-2 mb-6">
-                {SERVICES.map((l) => (
-                  <li key={l.label}>
-                    <a
-                      href={getHref(l)}
-                      onClick={(e) => handleLink(e, l)}
-                      className="text-gray-400/90 hover:text-green-400 text-sm transition-colors duration-150 text-right w-full flex items-center gap-1.5 group"
-                    >
-                      <ArrowLeft size={10} className="opacity-0 group-hover:opacity-100 transition-all -translate-x-1 group-hover:translate-x-0 text-green-500 flex-shrink-0" />
-                      {l.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-
-              <h3 className="font-bold text-white/90 text-sm mb-3 flex items-center gap-2">
-                <span className="w-1 h-4 bg-sky-500 rounded-full block" />
-                التنقل
-              </h3>
-              <ul className="space-y-2">
-                {([
-                  { label: "الصفحة الرئيسية", page: "home" as Page },
-                  { label: "الجامعات",         page: "universities" as Page },
-                  { label: "المعاهد",           page: "institutes" as Page },
-                  { label: "المقالات",          page: "blog" as Page },
-                ] as FooterLink[]).map((l) => (
-                  <li key={l.label}>
-                    <a
-                      href={getHref(l)}
-                      onClick={(e) => handleLink(e, l)}
-                      className="text-gray-400/90 hover:text-green-400 text-sm transition-colors duration-150 text-right w-full flex items-center gap-1.5 group"
-                    >
-                      <ArrowLeft size={10} className="opacity-0 group-hover:opacity-100 transition-all -translate-x-1 group-hover:translate-x-0 text-green-500 flex-shrink-0" />
-                      {l.label}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          {/* SEO internal links strip */}
-          <div className="border-t border-white/8 pt-6 mb-6">
-            <p className="text-gray-500/80 text-xs mb-3 font-semibold tracking-wide uppercase">روابط مفيدة</p>
-            <div className="flex flex-wrap gap-x-5 gap-y-2.5">
-              {[
-                { label: "الدراسة في APU ماليزيا",    page: "apu" as Page },
-                { label: "الدراسة في تايلورز",          page: "taylors" as Page },
-                { label: "الدراسة في MMU",              page: "mmu" as Page },
-                { label: "كورس IELTS كوالالمبور",       page: "stratford-institute" as Page },
-                { label: "معهد بيغ بان KL",             page: "bigben-institute" as Page },
-                { label: "سامر كامب ماليزيا",           page: "bright-institute" as Page },
-                { label: "قارن الجامعات الماليزية",     page: "compare" as Page },
-              ].map((l) => (
-                <a
-                  key={l.label}
-                  href={PAGE_TO_URL[l.page]}
-                  onClick={(e) => { e.preventDefault(); go(l.page); }}
-                  className="text-gray-500/70 hover:text-green-400 text-xs transition-colors duration-150 hover:underline decoration-green-500/50 underline-offset-2"
-                >
-                  {l.label}
+            <p className="text-[#b9cdbf] leading-relaxed max-w-xs mb-5">نرافق الطالب الجزائري من اختيار الجامعة حتى الوصول إلى ماليزيا.</p>
+            <WhatsAppButton size="sm">تواصل عبر واتساب</WhatsAppButton>
+            <div className="flex gap-2 mt-5">
+              {SOCIAL.map((s) => (
+                <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" aria-label={s.label}
+                  className="w-11 h-11 rounded-full border border-white/20 grid place-items-center hover:bg-white hover:text-[var(--night)]">
+                  <svg viewBox="0 0 24 24" className="w-[18px] h-[18px] fill-current" aria-hidden="true"><path d={s.d} /></svg>
                 </a>
               ))}
             </div>
           </div>
-
-          {/* Bottom bar */}
-          <div className="border-t border-white/8 pt-6 flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div className="flex flex-col gap-1 text-center sm:text-right">
-              <p className="text-gray-500/80 text-xs">
-                © {new Date().getFullYear()} Algeria2Malaysia — جميع الحقوق محفوظة
-              </p>
-              <p className="text-gray-600/70 text-xs">
-                Website created and developed by{" "}
-                <span className="text-gray-400/90 font-medium">Abderrahmane Kebaili</span>.
-              </p>
-            </div>
+          <div>
+            <h3 className="font-semibold mb-3">الدراسة في</h3>
+            <ul className="grid grid-cols-2 gap-x-4">
+              {UNIVERSITIES.map((u) => <li key={u.id}><PageLink to={u.coursePage} className={linkCls}><bdi>{u.name}</bdi></PageLink></li>)}
+            </ul>
           </div>
+          <div>
+            <h3 className="font-semibold mb-3">رحلتك</h3>
+            <ul>{JOURNEY.map((l) => <li key={l.page}><PageLink to={l.page} className={linkCls}>{l.label}</PageLink></li>)}</ul>
+          </div>
+          <div>
+            <h3 className="font-semibold mb-3">روابط مفيدة</h3>
+            <ul>{MORE.map((l) => <li key={l.page}><PageLink to={l.page} className={linkCls}>{l.label}</PageLink></li>)}</ul>
+          </div>
+        </div>
+        <div className="border-t border-white/12 py-6 text-sm text-[#9db5a5] flex flex-col sm:flex-row justify-between gap-2">
+          <p>© {new Date().getFullYear()} Algeria2Malaysia. جميع الحقوق محفوظة.</p>
+          <p dir="ltr" className="text-right sm:text-left">Website created and developed by Abderrahmane Kebaili.</p>
         </div>
       </div>
     </footer>

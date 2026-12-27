@@ -1,132 +1,52 @@
-﻿import { useState, useEffect, useCallback, useMemo } from "react";
-import { supabase } from "@/lib/supabase";
+import { useEffect, useMemo, useState } from "react";
+import { loadUniversityCourses, type CatalogCourse } from "@/data/catalog";
+import type { LevelKey } from "@/data/universities";
 
 export const PAGE_SIZE = 12;
 
-export interface Course {
-  id: number;
-  name: string;
-  duration: number | null;
-  intake: string | null;
-  price: number | null;
-  universities: { name: string }[] | null;
-}
-
-export interface PriceRange {
-  label: string;
-  min: number;
-  max: number;
-}
-
-export function useCourses(universityId: number, priceRanges: PriceRange[]) {
-  const [courses, setCourses] = useState<Course[]>([]);
-  const [total, setTotal] = useState(0);
+/** Course list of one university, with filters and paging (data: the partner catalogue + the site's own list). */
+export function useCourses(universityId: number) {
+  const [all, setAll] = useState<CatalogCourse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [durationFilter, setDurationFilter] = useState("all");
-  const [priceRangeIdx, setPriceRangeIdx] = useState(0);
-  const [allDurations, setAllDurations] = useState<string[]>([]);
+  const [level, setLevel] = useState<LevelKey | "all">("all");
+  const [pricedOnly, setPricedOnly] = useState(false);
 
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(search), 320);
-    return () => clearTimeout(t);
-  }, [search]);
-
-  useEffect(() => {
-    if (!supabase) return;
-    supabase
-      .from("courses")
-      .select("duration")
-      .eq("university_id", universityId)
-      .then(({ data }) => {
-        const s = new Set<string>();
-        (data ?? []).forEach((c: { duration: number | null }) => {
-          if (c.duration != null) s.add(String(c.duration));
-        });
-        setAllDurations(Array.from(s).sort((a, b) => Number(a) - Number(b)));
-      });
-  }, [universityId]);
-
-  const fetchData = useCallback(async () => {
-    if (!supabase) { setError("لم يتم تكوين قاعدة البيانات — أضف VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY في ملف .env.local"); setLoading(false); return; }
+    let live = true;
     setLoading(true);
     setError(null);
-    try {
-      const start = (page - 1) * PAGE_SIZE;
-      const end = start + PAGE_SIZE - 1;
-      const pr = priceRanges[priceRangeIdx] ?? priceRanges[0];
+    loadUniversityCourses(universityId)
+      .then((c) => { if (live) setAll(c); })
+      .catch((e: unknown) => { if (live) setError(e instanceof Error ? e.message : "error"); })
+      .finally(() => { if (live) setLoading(false); });
+    return () => { live = false; };
+  }, [universityId, attempt]);
 
-      let query = supabase
-        .from("courses")
-        .select("id, name, duration, intake, price, universities(name)", { count: "exact" })
-        .eq("university_id", universityId);
+  const levels = useMemo(() => new Set(all.map((c) => c.level)), [all]);
+  const pricedCount = useMemo(() => all.filter((c) => c.firstYear).length, [all]);
 
-      if (debouncedSearch.trim()) {
-        query = query.ilike("name", `%${debouncedSearch.trim()}%`);
-      }
-      if (durationFilter !== "all") {
-        query = query.eq("duration", Number(durationFilter));
-      }
-      if (pr.min > 0) query = query.gte("price", pr.min);
-      if (pr.max < Infinity) query = query.lt("price", pr.max);
+  const filtered = useMemo(() => {
+    const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+    return all.filter((c) =>
+      (level === "all" || c.level === level) &&
+      (!pricedOnly || c.firstYear) &&
+      words.every((w) => c.name.toLowerCase().includes(w)));
+  }, [all, search, level, pricedOnly]);
 
-      const { data, count, error: sbError } = await query
-        .order("price", { ascending: true, nullsFirst: false })
-        .order("name")
-        .range(start, end);
-
-      if (sbError) throw new Error(sbError.message);
-      setCourses((data ?? []) as Course[]);
-      setTotal(count ?? 0);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "حدث خطأ");
-    } finally {
-      setLoading(false);
-    }
-  }, [universityId, page, debouncedSearch, durationFilter, priceRangeIdx, priceRanges]);
-
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
-
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-
-  const pageNumbers = useMemo(() => {
-    const delta = 2;
-    const range: (number | "...")[] = [];
-    for (let i = 1; i <= totalPages; i++) {
-      if (i === 1 || i === totalPages || (i >= page - delta && i <= page + delta)) {
-        range.push(i);
-      } else if (range[range.length - 1] !== "...") {
-        range.push("...");
-      }
-    }
-    return range;
-  }, [page, totalPages]);
-
-  function handleFilterChange(fn: () => void) {
-    fn();
-    setPage(1);
-  }
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const reset = <T,>(fn: (v: T) => void) => (v: T) => { fn(v); setPage(1); };
 
   return {
-    courses,
-    total,
-    loading,
-    error,
-    page,
-    setPage,
-    search,
-    setSearch: (s: string) => handleFilterChange(() => setSearch(s)),
-    durationFilter,
-    setDurationFilter: (d: string) => handleFilterChange(() => setDurationFilter(d)),
-    priceRangeIdx,
-    setPriceRangeIdx: (i: number) => handleFilterChange(() => setPriceRangeIdx(i)),
-    allDurations,
-    totalPages,
-    pageNumbers,
+    courses: filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    total: filtered.length, all: all.length, pricedCount, levels,
+    loading, error, retry: () => setAttempt((n) => n + 1),
+    page, setPage, totalPages,
+    search, setSearch: reset(setSearch),
+    level, setLevel: reset(setLevel),
+    pricedOnly, setPricedOnly: reset(setPricedOnly),
   };
 }

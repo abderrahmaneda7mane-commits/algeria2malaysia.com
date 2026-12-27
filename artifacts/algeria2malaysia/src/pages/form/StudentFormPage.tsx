@@ -3,9 +3,9 @@ import { motion } from "framer-motion";
 import { Award, BookOpen, CheckCircle2, FileCheck2, GraduationCap, Info, Loader2, MessageCircle, Paperclip, ShieldCheck, UserSquare2, X } from "lucide-react";
 import { useSEO } from "@/hooks/useSEO";
 import { setNavForceScrolled } from "@/hooks/useNavigate";
-import { supabase } from "@/lib/supabase";
+import { ACCEPT, MAX_FILES, mimeOf, uploadOne } from "@/lib/studentDocs";
 import { GuidePanel, HINT, type GuideKey } from "./UploadGuide";
-import { DOC_BUCKET, DOC_MIME, MAX_DOC_BYTES, type DocKind } from "../../../api/_lib/docs";
+import { DOC_MIME, MAX_DOC_BYTES, type DocKind } from "../../../api/_lib/docs";
 
 /**
  * /form — the short file the WhatsApp bot sends to serious customers (Lead A) at the end of the chat:
@@ -18,7 +18,7 @@ import { DOC_BUCKET, DOC_MIME, MAX_DOC_BYTES, type DocKind } from "../../../api/
  * Prefill from the link: /form?phone=213555123456&program=APU%20Cyber
  */
 
-const WA_NUMBER = "601112200603";
+import { WHATSAPP_NUMBER as WA_NUMBER } from "@/lib/whatsapp";
 
 const LEVELS = [
   "عندي الباك",
@@ -43,31 +43,6 @@ const DOCS = [
 type DocKey = (typeof DOCS)[number]["key"];
 type Files = Record<DocKind, File[]>;
 const NO_FILES = (): Files => ({ passport: [], photo: [], certificates: [], transcripts: [], ielts: [], other: [] });
-const ACCEPT = ".pdf,.jpg,.jpeg,.png,.webp,.heic,.heif,application/pdf,image/*";
-const MAX_FILES = 12;
-
-/** Some phones give HEIC photos an empty type: fall back on the extension. */
-function mimeOf(file: File): string {
-  if (file.type) return file.type.toLowerCase();
-  const ext = file.name.split(".").pop()?.toLowerCase();
-  return ext === "heic" ? "image/heic" : ext === "heif" ? "image/heif" : ext === "pdf" ? "application/pdf" : "";
-}
-
-/** Ask our server for a one-time slot, then send the file straight to the private storage. */
-async function uploadOne(phone: string, kind: DocKind, file: File): Promise<string> {
-  if (!supabase) throw new Error("storage");
-  const type = mimeOf(file);
-  const r = await fetch("/api/student-upload", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ phone, kind, name: file.name, type, size: file.size }),
-  });
-  if (!r.ok) throw new Error(`slot ${r.status}`);
-  const { path, token } = (await r.json()) as { path: string; token: string };
-  const { error } = await supabase.storage.from(DOC_BUCKET).uploadToSignedUrl(path, token, file, { contentType: type });
-  if (error) throw error;
-  return path;
-}
 
 interface FormState {
   full_name: string;

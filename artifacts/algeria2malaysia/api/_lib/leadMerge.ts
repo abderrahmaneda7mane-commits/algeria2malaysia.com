@@ -3,7 +3,7 @@
  *
  * Shared by:
  *   - the CRM "drop the WhatsApp file here" import (src/crm/components/ImportLeadsCard.tsx)
- *   - the student form on the site (/form → api/student-form.ts)
+ *   - the forms on the site (/form and /apply → api/student-form.ts)
  *
  * Both sources speak the same language (the columns of the CSV that the WhatsApp AI agent
  * exports: التخصص، المستوى، المدة، تاريخ البدء، الهدف، الميزانية، الجواز، الوثائق، IELTS).
@@ -19,7 +19,7 @@
 
 export type Grade = "A" | "B" | "C";
 export type Level = "bac" | "bac_2027" | "university" | "other";
-export type SourceKey = "whatsapp_ai" | "student_form";
+export type SourceKey = "whatsapp_ai" | "student_form" | "website_apply";
 
 /** What we know about a customer, in the words of the WhatsApp export / the form. */
 export interface Intake {
@@ -27,6 +27,9 @@ export interface Intake {
   full_name?: string;
   email?: string;
   wilaya?: string;
+  /** Set by the registration form (/apply); the files and /form write it inside "program". */
+  university?: string;
+  program_type?: "university" | "institute";
   program?: string;
   level?: string;
   duration?: string;
@@ -69,13 +72,14 @@ export interface Triage {
   at: string;
 }
 
-const TRIAGE_KEYS = new Set(["grade_set", "priority", "summary", "reason", "next_step"]);
+const TRIAGE_KEYS = new Set(["program_type", "grade_set", "priority", "summary", "reason", "next_step"]);
 
-export const INTAKE_LABEL: Record<Exclude<keyof Intake, "extra">, string> = {
+export const INTAKE_LABEL: Record<Exclude<keyof Intake, "extra" | "program_type">, string> = {
   phone: "الهاتف",
   full_name: "الاسم",
   email: "الإيميل",
   wilaya: "الولاية",
+  university: "الجامعة",
   program: "التخصص",
   level: "المستوى",
   duration: "المدة",
@@ -159,7 +163,7 @@ export function channelOf(text: unknown): string | null {
 /** The channel of a saved lead: first WhatsApp message, then the WhatsApp file, then the form. */
 export function leadChannel(details: Record<string, unknown> | null | undefined): string | null {
   const at = (k: string) => (details?.[k] ?? {}) as Record<string, unknown>;
-  return channelOf(at("whatsapp").first_message) ?? channelOf(at("whatsapp_ai").channel) ?? channelOf(at("student_form").channel);
+  return channelOf(at("whatsapp").first_message) ?? channelOf(at("whatsapp_ai").channel) ?? channelOf(at("student_form").channel) ?? channelOf(at("website_apply").channel);
 }
 
 /* ── Normalising ─────────────────────────────────────────────── */
@@ -228,6 +232,7 @@ export function monthsOf(v: string | undefined): number | null {
 const LANGUAGE = /انجليز|إنجليز|الانكليز|english|anglais|ielts|آيلتس|ايلتس|toefl|توفل|لغة|langue|language/i;
 
 export function programTypeOf(i: Intake): "university" | "institute" {
+  if (i.program_type) return i.program_type;
   const program = clean(i.program);
   if (program) return LANGUAGE.test(program) && !/master|ماستر|bachelor|بكالوريوس|ليسانس|licence/i.test(program) ? "institute" : "university";
   return LANGUAGE.test(clean(i.goal)) ? "institute" : "university";
@@ -255,6 +260,8 @@ export function autoTriage(i: Intake): { grade: Grade; score: number; reason: st
   if (clean(i.duration)) s += 6;
   if (clean(i.start)) { s += 10; why.push("تاريخ بدء محدد"); }
   if (clean(i.goal)) s += 4;
+  // Only the registration form sets the type: whoever finished it is more than curious
+  if (i.program_type) { s += 10; why.push("أرسل طلب تسجيل"); }
 
   const budget = clean(i.budget);
   const over = !!budget && OVER_BUDGET.test(budget) && !/\d/.test(budget);
@@ -325,6 +332,7 @@ const GRADE_RANK: Record<Grade, number> = { C: 1, B: 2, A: 3 };
 export function summaryOf(i: Intake): string {
   const parts: string[] = [];
   const push = (label: string, v?: string) => { const c = clean(v, 120); if (c) parts.push(`${label}: ${c}`); };
+  push("الجامعة", i.university);
   push("التخصص", i.program);
   push("المستوى", i.level);
   push("المدة", i.duration);
@@ -383,6 +391,7 @@ export type MergePlan = InsertPlan | UpdatePlan | SamePlan;
 const SOURCE_NAME: Record<SourceKey, string> = {
   whatsapp_ai: "ملف واتساب (AI)",
   student_form: "استمارة الموقع",
+  website_apply: "طلب التسجيل في الموقع",
 };
 
 export function planMerge(existing: LeadRow | null, intake: Intake, source: SourceKey, now = new Date().toISOString()): MergePlan {
@@ -407,13 +416,13 @@ export function planMerge(existing: LeadRow | null, intake: Intake, source: Sour
     intake: clean(intake.start, 80) || null,
     bot_summary: (fromFile ? triage.summary : summaryOf(intake)) || null,
     duration_months: months,
-    university: apu ? "APU" : null,
+    university: clean(intake.university, 120) || (apu ? "APU" : null),
   };
 
   if (!existing) {
     const row: Record<string, unknown> = {
       phone: phone || null,
-      source: "whatsapp",
+      source: source === "website_apply" ? "website_apply" : "whatsapp",
       stage: "new",
       grade,
       program_type: programTypeOf(intake),
@@ -518,7 +527,7 @@ export function parseCsv(text: string): string[][] {
 }
 
 /** Which Intake field a column header is (the export's headers are Arabic; matched loosely). */
-export function fieldOfHeader(h: string): Exclude<keyof Intake, "extra"> | null {
+export function fieldOfHeader(h: string): Exclude<keyof Intake, "extra" | "program_type"> | null {
   const s = h.trim().toLowerCase();
   // Triage columns first ("سبب التصنيف" before "التصنيف")
   if (/سبب|reason|why/.test(s)) return "reason";
@@ -584,7 +593,7 @@ export function intakesFromCsv(text: string): { intakes: Intake[]; skipped: numb
     else {
       for (const [k, v] of Object.entries(intake)) {
         if (k === "extra" || k === "phone" || !v) continue;
-        const key = k as Exclude<keyof Intake, "extra">;
+        const key = k as Exclude<keyof Intake, "extra" | "program_type">;
         if (!prev[key]) prev[key] = v as string;
       }
       prev.extra = { ...intake.extra, ...prev.extra };
