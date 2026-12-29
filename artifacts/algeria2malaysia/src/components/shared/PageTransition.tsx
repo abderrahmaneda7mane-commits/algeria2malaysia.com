@@ -1,18 +1,15 @@
-import { useLayoutEffect, useRef } from "react";
+import { motion } from "framer-motion";
 
-/** Fades each page in. */
 export default function PageTransition({ children, pageKey }: { children: React.ReactNode; pageKey: string }) {
-  const first = useRef(true);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    if (first.current) { first.current = false; return; }
-    const el = ref.current;
-    if (!el) return;
-    el.classList.remove("page-in");
-    void el.offsetWidth; // restart the animation
-    el.classList.add("page-in");
-  }, [pageKey]);
-
-  return <div ref={ref} onAnimationEnd={(e) => { if (e.target === ref.current) ref.current?.classList.remove("page-in"); }}>{children}</div>;
+  return (
+    <motion.div
+      key={pageKey}
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: -8 }}
+      transition={{ duration: 0.32, ease: [0.25, 0.46, 0.45, 0.94] }}
+    >
+      {children}
+    </motion.div>
+  );
 }

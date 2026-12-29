@@ -1,12 +1,10 @@
-import { lazy, useEffect } from "react";
+import { lazy, useEffect, type ComponentType } from "react";
 import type { Page, PageState } from "@/types";
-import { universityByPage } from "@/data/universities";
 import HomePage from "@/pages/home/HomePage";
 
 // Each page is its own file, downloaded when it is opened (or just before, see below).
 const load = {
   universities: () => import("@/pages/universities/UniversitiesPage"),
-  courses: () => import("@/pages/universities/UniversityCoursesPage"),
   compare: () => import("@/pages/universities/CompareUniversitiesPage"),
   search: () => import("@/pages/search/GlobalSearchPage"),
   institutes: () => import("@/pages/institutes/InstituteListPage"),
@@ -14,7 +12,6 @@ const load = {
   apply: () => import("@/pages/apply/ApplyPage"),
 };
 const UniversitiesPage = lazy(load.universities);
-const UniversityCoursesPage = lazy(load.courses);
 const CompareUniversitiesPage = lazy(load.compare);
 const GlobalSearchPage = lazy(load.search);
 const InstituteListPage = lazy(load.institutes);
@@ -27,10 +24,21 @@ const ConsultationPage = lazy(() => import("@/pages/consultation/ConsultationPag
 const BlogPage = lazy(() => import("@/pages/blog/BlogPage"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
-const UNIVERSITY_PAGES: Page[] = [
-  "upm", "apu", "taylors", "mmu", "unikl", "lincoln",
-  "utp", "utm", "utem", "ucsi", "cityu-courses", "sunway",
-];
+const COURSE_PAGES: Partial<Record<Page, ComponentType>> = {
+  upm: lazy(() => import("@/pages/universities/courses/UPMCoursesPage")),
+  apu: lazy(() => import("@/pages/universities/courses/APUCoursesPage")),
+  taylors: lazy(() => import("@/pages/universities/courses/TaylorsCoursesPage")),
+  mmu: lazy(() => import("@/pages/universities/courses/MMUCoursesPage")),
+  unikl: lazy(() => import("@/pages/universities/courses/UniKLCoursesPage")),
+  lincoln: lazy(() => import("@/pages/universities/courses/LincolnCoursesPage")),
+  utp: lazy(() => import("@/pages/universities/courses/UTPCoursesPage")),
+  utm: lazy(() => import("@/pages/universities/courses/UTMCoursesPage")),
+  utem: lazy(() => import("@/pages/universities/courses/UTeMCoursesPage")),
+  ucsi: lazy(() => import("@/pages/universities/courses/UCSICoursesPage")),
+  "cityu-courses": lazy(() => import("@/pages/universities/courses/CityUCoursesPage")),
+  sunway: lazy(() => import("@/pages/universities/courses/SunwayCoursesPage")),
+};
+const UNIVERSITY_PAGES = Object.keys(COURSE_PAGES) as Page[];
 
 export const PAGES_WITH_NAVBAR = new Set<Page>([
   "home", "universities", "institutes", "blog", ...UNIVERSITY_PAGES,
@@ -41,11 +49,6 @@ export const PAGES_WITH_NAVBAR = new Set<Page>([
 export const PAGES_WITH_FOOTER = new Set<Page>([
   "home", "universities", "institutes", "blog", ...UNIVERSITY_PAGES,
   "search", "compare", "cambright-institute",
-]);
-
-/** These pages already carry their own WhatsApp / form buttons. */
-export const PAGES_WITH_OWN_CONTACT = new Set<Page>([
-  "apu-brochure", "student-form", "consultation", "uni-apply", "thank-you", "apply",
 ]);
 
 interface RouterProps {
@@ -60,8 +63,8 @@ export default function Router({ page, state }: RouterProps) {
     return () => clearTimeout(t);
   }, []);
 
-  const university = universityByPage(page);
-  if (university) return <UniversityCoursesPage university={university} />;
+  const CoursePage = COURSE_PAGES[page];
+  if (CoursePage) return <CoursePage />;
 
   switch (page) {
     case "home":                return <HomePage />;
@@ -71,9 +74,9 @@ export default function Router({ page, state }: RouterProps) {
     case "student-form":        return <StudentFormPage />;
     case "institutes":          return <InstituteListPage />;
     case "cambright-institute": return <CambrightPage />;
-    case "apply":               return <ApplyPage start={state} />;
-    case "uni-apply":           return <ApplyPage start={{ ...state, type: "university" }} />;
-    case "thank-you":           return <ThankYouPage failedFiles={state.failedFiles} />;
+    case "apply":               return <div className="site"><ApplyPage start={state} /></div>;
+    case "uni-apply":           return <div className="site"><ApplyPage start={{ ...state, type: "university" }} /></div>;
+    case "thank-you":           return <div className="site"><ThankYouPage failedFiles={state.failedFiles} /></div>;
     case "search":              return <GlobalSearchPage />;
     case "consultation":        return <ConsultationPage />;
     case "blog":                return <BlogPage />;
